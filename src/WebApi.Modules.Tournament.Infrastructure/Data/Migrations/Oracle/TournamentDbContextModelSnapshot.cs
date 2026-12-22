@@ -215,6 +215,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<bool>("IsBye")
                         .HasColumnType("BOOLEAN");
 
+                    b.Property<DateTimeOffset?>("KickoffAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
                     b.Property<int>("Leg")
                         .HasColumnType("NUMBER(10)");
 

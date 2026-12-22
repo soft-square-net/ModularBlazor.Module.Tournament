@@ -140,6 +140,31 @@ public static class StandingsBuilder
 /// <summary>Links the Content post <paramref name="PublicId"/> as the match's report, or unlinks it (null). Needs a finished match.</summary>
 public sealed record SetMatchReportCommand(int TournamentId, int MatchId, int Version, string? PublicId) : ICommand<Result<FixturePlanDto>>;
 
+/// <summary>Schedules the match at <paramref name="KickoffAt"/> (UTC), or unschedules it (null). Any match with both teams known; a finished one too.</summary>
+public sealed record SetMatchKickoffCommand(int TournamentId, int MatchId, int Version, DateTimeOffset? KickoffAt) : ICommand<Result<FixturePlanDto>>;
+
+public sealed class SetMatchKickoffHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Team> teams)
+    : ICommandHandler<SetMatchKickoffCommand, Result<FixturePlanDto>>
+{
+    public async ValueTask<Result<FixturePlanDto>> Handle(SetMatchKickoffCommand c, CancellationToken ct)
+    {
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(c.TournamentId), ct);
+        if (tournament is null) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Tournament", c.TournamentId));
+        var all = await stages.ListAsync(new StagesOfSpec(c.TournamentId), ct);
+        if (ResultSupport.Find(all, c.MatchId) is not var (stage, match)) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Match", c.MatchId));
+        if (match.Version != c.Version) return Result<FixturePlanDto>.Conflict(Checks.Stale("Match", c.MatchId, match.Version, c.Version));
+        if (match.IsBye) return Result<FixturePlanDto>.Conflict("A bye is not played: it has no kickoff.");
+        if (c.KickoffAt is { } at && (at.Year < 1990 || at.Year > 2200))
+            return Result<FixturePlanDto>.Invalid(new ValidationError("kickoffAt", "The kickoff is a date between 1990 and 2200."));
+        if (match.KickoffAt != c.KickoffAt?.ToUniversalTime())
+        {
+            match.SetKickoff(c.KickoffAt);
+            await stages.UpdateAsync(stage, ct);
+        }
+        return new FixturePlanDto(c.TournamentId, true, [.. all.Select(FixturePlans.ToDto)], await FixturePlans.Names(teams, tournament, ct));
+    }
+}
+
 public sealed record MatchReportEvent(int TournamentId, int MatchId, int Number, string? PublicId);
 
 public sealed class SetMatchReportHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Team> teams, IIntegrationEvents events)

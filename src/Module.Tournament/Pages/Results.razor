@@ -103,6 +103,17 @@
                       <input type="number" min="0" class="mn-score" aria-label="@L["Away penalties"]" @bind="edit.AwayPens" />
                     }
                     <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SaveAsync(match)" disabled="@(Busy || edit.Home is null || edit.Away is null)">@L["Save"]</button>
+                    @if (match.HomeTeamId is not null && match.AwayTeamId is not null)
+                    {
+                      <span class="mn-kickoff">
+                        <input type="datetime-local" dir="ltr" class="mn-kickoff-at" aria-label="@L["Kickoff (UTC)"]" title="@L["Kickoff (UTC)"]" @bind="edit.Kickoff" @bind:format="yyyy-MM-ddTHH:mm" />
+                        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => SetKickoffAsync(match, edit.Kickoff)" disabled="@(Busy || edit.Kickoff is null || edit.Kickoff == match.KickoffAt?.UtcDateTime)">@L["Set kickoff"]</button>
+                        @if (match.KickoffAt is not null)
+                        {
+                          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => SetKickoffAsync(match, null)" disabled="@Busy">@L["Unschedule"]</button>
+                        }
+                      </span>
+                    }
                     @if (match.HomeScore is not null)
                     {
                       <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => ClearAsync(match)" disabled="@Busy">@L["Clear"]</button>
@@ -136,6 +147,7 @@
     public int? HomePens { get; set; }
     public int? AwayPens { get; set; }
     public string? Report { get; set; }
+    public DateTime? Kickoff { get; set; }
   }
 
   private FixturePlanDto? _plan;
@@ -167,7 +179,7 @@
   private Edit EditOf(MatchDto match)
   {
     if (!_edits.TryGetValue(match.Id ?? 0, out var edit))
-        _edits[match.Id ?? 0] = edit = new Edit { Home = match.HomeScore, Away = match.AwayScore, HomePens = match.HomePenalties, AwayPens = match.AwayPenalties, Report = match.ReportPublicId };
+        _edits[match.Id ?? 0] = edit = new Edit { Home = match.HomeScore, Away = match.AwayScore, HomePens = match.HomePenalties, AwayPens = match.AwayPenalties, Report = match.ReportPublicId, Kickoff = match.KickoffAt?.UtcDateTime };
     return edit;
   }
 
@@ -182,6 +194,17 @@
       });
       Show(plan, await Api.GetStandingsAsync(Id));
       await MudTail.ToastAsync(L["Result of match {0} saved.", match.Number], "success");
+    });
+  }
+
+  private async Task SetKickoffAsync(MatchDto match, DateTime? kickoff)
+  {
+    await RunAsync(async () =>
+    {
+      var at = kickoff is { } k ? new DateTimeOffset(DateTime.SpecifyKind(k, DateTimeKind.Utc)) : (DateTimeOffset?)null;
+      var plan = await Api.SetMatchKickoffAsync(Id, match.Id ?? 0, new MatchKickoff { Version = match.Version ?? 0, KickoffAt = at });
+      Show(plan, await Api.GetStandingsAsync(Id));
+      await MudTail.ToastAsync(L[at is null ? "Match {0} unscheduled." : "Kickoff of match {0} set.", match.Number], "success");
     });
   }
 

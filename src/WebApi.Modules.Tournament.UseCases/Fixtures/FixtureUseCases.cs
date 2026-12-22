@@ -8,7 +8,7 @@ namespace soft.square.net.WebApi.Modules.Tournament.UseCases.Fixtures;
 
 /// <summary>One match as the API returns it. A team is null until earlier matches decide it, and then <c>HomeSource</c>/<c>AwaySource</c> say how (<c>winner:3</c>, <c>group:A:1</c>).</summary>
 public sealed record MatchDto(int Round, int Number, int Tie, int Leg, string? Group, int? HomeTeamId, int? AwayTeamId, string? HomeSource, string? AwaySource, bool IsBye,
-    int Id = 0, int Version = 0, int? HomeScore = null, int? AwayScore = null, int? HomePenalties = null, int? AwayPenalties = null, string? ReportPublicId = null);
+    int Id = 0, int Version = 0, int? HomeScore = null, int? AwayScore = null, int? HomePenalties = null, int? AwayPenalties = null, string? ReportPublicId = null, DateTimeOffset? KickoffAt = null);
 
 /// <summary>One stage with its matches in play order.</summary>
 public sealed record StageDto(string Kind, int Order, int Legs, int Rounds, IReadOnlyList<MatchDto> Matches);
@@ -33,7 +33,7 @@ public static class FixturePlans
     public static StageDto ToDto(Stage s) =>
         new(s.Kind, s.Order, s.Legs, s.Rounds, [.. s.Matches.OrderBy(m => m.Number).Select(m =>
             new MatchDto(m.Round, m.Number, m.Tie, m.Leg, m.Group, m.HomeTeamId, m.AwayTeamId, m.HomeSource, m.AwaySource, m.IsBye,
-                m.Id, m.Version, m.HomeScore, m.AwayScore, m.HomePenalties, m.AwayPenalties, m.ReportPublicId))]);
+                m.Id, m.Version, m.HomeScore, m.AwayScore, m.HomePenalties, m.AwayPenalties, m.ReportPublicId, m.KickoffAt))]);
 
     public static async Task<IReadOnlyList<ParticipantNameDto>> Names(IReadRepository<Team> teams, Competition tournament, CancellationToken ct)
     {
