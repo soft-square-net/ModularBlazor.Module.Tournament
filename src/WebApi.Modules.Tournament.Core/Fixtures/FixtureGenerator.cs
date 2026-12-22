@@ -18,7 +18,8 @@ public static class FixtureFormats
 /// <param name="Legs">1 or 2: legs of a round-robin pairing, or of a knockout tie (the final is always one leg).</param>
 /// <param name="GroupCount">Groups for <see cref="FixtureFormats.GroupsKnockout"/> (at least 2).</param>
 /// <param name="Advancing">Teams that go on from each group (at least 1).</param>
-public sealed record FixtureOptions(string Format, int Legs = 1, int GroupCount = 2, int Advancing = 2, int? ShuffleSeed = null);
+/// <param name="ThirdPlace">A knockout also plays a match between the two losing semi-finalists (sources <c>loser:{tie}</c>), before the final.</param>
+public sealed record FixtureOptions(string Format, int Legs = 1, int GroupCount = 2, int Advancing = 2, int? ShuffleSeed = null, bool ThirdPlace = false);
 
 /// <summary>One planned match. A team is a known id or, for a later knockout round, a <c>source</c> such as <c>winner:3</c> (the winner of tie 3) or <c>group:A:1</c> (first of group A).</summary>
 public sealed record PlannedMatch(int Round, int Number, int Tie, int Leg, string? Group, int? HomeTeamId, int? AwayTeamId,
@@ -49,7 +50,7 @@ public static class FixtureGenerator
         return options.Format switch
         {
             FixtureFormats.League => [RoundRobin(seeded, options.Legs, order: 1, group: null, kind: FixtureFormats.League)],
-            FixtureFormats.Knockout => [Knockout(seeded.Select(t => (int?)t).ToList(), options.Legs, order: 1)],
+            FixtureFormats.Knockout => [Knockout(seeded.Select(t => (int?)t).ToList(), options.Legs, order: 1, thirdPlace: options.ThirdPlace)],
             FixtureFormats.GroupsKnockout => GroupsThenKnockout(seeded, options),
             _ => throw new FixtureException($"Unknown format '{options.Format}'."),
         };
@@ -110,11 +111,13 @@ public static class FixtureGenerator
     /// A single-elimination bracket for the given seeds (seed 1 first; a null entry is a source not yet known and needs a
     /// label, see the overload). Byes go to the best seeds. Later rounds point at the winners of earlier ties.
     /// </summary>
-    internal static PlannedStage Knockout(IReadOnlyList<int?> seeds, int legs, int order, IReadOnlyList<string>? labels = null)
+    internal static PlannedStage Knockout(IReadOnlyList<int?> seeds, int legs, int order, IReadOnlyList<string>? labels = null, bool thirdPlace = false)
     {
         var n = seeds.Count;
         var size = 1;
         while (size < n) size *= 2;
+        // The semi-finals need two real ties each: with 3 teams one semi-final is a bye and has no loser.
+        if (thirdPlace && (size < 4 || n == 3)) throw new FixtureException("A third-place match needs at least 4 teams in the knockout.");
         var order1 = SeedOrder(size);
         var matches = new List<PlannedMatch>();
         var number = 1;
@@ -141,6 +144,12 @@ public static class FixtureGenerator
             var next = new List<int>();
             var isFinal = round == rounds;
             var tieLegs = isFinal ? 1 : legs; // the final is one match
+            if (isFinal && thirdPlace)
+            {
+                // Played before the final: the losers of the two semi-finals, one match.
+                matches.Add(new PlannedMatch(round, number++, tie, 1, null, null, null, $"loser:{previous[0]}", $"loser:{previous[1]}", false));
+                tie++;
+            }
             for (var i = 0; i < previous.Count; i += 2)
             {
                 var home = $"winner:{previous[i]}";
@@ -208,7 +217,7 @@ public static class FixtureGenerator
         var labels = new List<string>();
         for (var rank = 1; rank <= options.Advancing; rank++)
             for (var g = 0; g < groups; g++) labels.Add($"group:{GroupName(g)}:{rank}");
-        var knockout = Knockout(new int?[labels.Count], options.Legs, 2, labels);
+        var knockout = Knockout(new int?[labels.Count], options.Legs, 2, labels, options.ThirdPlace);
         return [groupStage, knockout];
     }
 

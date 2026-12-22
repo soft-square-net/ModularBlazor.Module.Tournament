@@ -3080,6 +3080,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.Text.Json.Serialization.JsonPropertyName("shuffleSeed")]
         public int? ShuffleSeed { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("thirdPlace")]
+        public bool? ThirdPlace { get; set; } = false;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

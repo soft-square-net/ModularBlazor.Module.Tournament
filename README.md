@@ -112,6 +112,15 @@ second. Entering results needs `tournament.score`; each match has its own `versi
 | `GET /tournaments/{id}/scorers` | `tournament.read` | top scorers and the discipline table: `{ scorers: [{ rank, player, teamId, goals, penalties, assists }], discipline: [{ player, teamId, yellow, red }], teams }` |
 | `GET /tournaments/{id}/standings` | `tournament.read` | one table for a league, one per group; knockout stages have none |
 
+### Third-place match
+
+A fixture request may set `thirdPlace: true` for a `knockout` or `groups-knockout` format. The knockout then also plays one match
+between the two losing semi-finalists, in the final's round and numbered before the final. Its sides are the sources
+`loser:{tie}` (like `winner:{tie}`), filled in once both semi-finals are decided (the loser of a two-leg tie is the side behind on
+aggregate or penalties). It follows the normal result rules: one leg, and a level score needs the shoot-out. It needs at least 4
+teams in the knockout (400 otherwise); a league ignores the option. The public bracket and the Results page label the match
+"Third place". No database change: the sources are plain text.
+
 ### Goals and cards
 
 A finished match may list its events: `kind` is `goal`, `penalty`, `own-goal`, `yellow` or `red`; `teamId` is the team of the player

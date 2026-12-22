@@ -184,4 +184,59 @@ public class ResultAndAdvancementTests
         knockout.Matches.Single(m => m.HomeSource == "group:A:1").HomeTeamId.ShouldBe(groupA);
         knockout.Matches.Where(m => m.HomeSource == "group:B:1" || m.AwaySource == "group:B:1").ShouldAllBe(m => m.HomeTeamId == null || m.AwayTeamId == null);
     }
+
+    [Fact]
+    public void A_third_place_match_takes_the_two_semi_final_losers_and_is_played_before_the_final()
+    {
+        var stages = Plan(8, new FixtureOptions(FixtureFormats.Knockout, ThirdPlace: true));
+        var stage = stages[0];
+        var last = stage.Matches.Where(m => m.Round == stage.Matches.Max(x => x.Round)).OrderBy(m => m.Number).ToList();
+
+        last.Count.ShouldBe(2);
+        (last[0].HomeSource, last[0].AwaySource).ShouldBe(("loser:5", "loser:6"));
+        (last[1].HomeSource, last[1].AwaySource).ShouldBe(("winner:5", "winner:6"));
+        last[0].Tie.ShouldNotBe(last[1].Tie);
+
+        // Quarter-finals: 1v8, 4v5, 2v7, 3v6 -> the higher seed wins; semi-finals 1v4 and 2v3.
+        Play(stage, 1, 1, 0); Play(stage, 2, 1, 0); Play(stage, 3, 1, 0); Play(stage, 4, 1, 0); Advance(stages);
+        Play(stage, 5, 2, 0); Play(stage, 6, 0, 1); Advance(stages);
+
+        var semi1 = Find(stage, 5);
+        var semi2 = Find(stage, 6);
+        var third = last[0];
+        var final = last[1];
+        (final.HomeTeamId, final.AwayTeamId).ShouldBe((semi1.HomeTeamId, semi2.AwayTeamId));
+        (third.HomeTeamId, third.AwayTeamId).ShouldBe((semi1.AwayTeamId, semi2.HomeTeamId));
+    }
+
+    [Fact]
+    public void The_loser_of_a_two_leg_semi_final_is_decided_on_aggregate()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout, Legs: 2, ThirdPlace: true));
+        var stage = stages[0];
+        // Semi-final ties 1 (1 v 4: matches 1, 2) and 2 (2 v 3: matches 3, 4). Team 1 wins 2-0 on aggregate, team 3 wins 1-0.
+        Play(stage, 1, 2, 0); Play(stage, 2, 0, 0);
+        Play(stage, 3, 0, 1); Play(stage, 4, 0, 0);
+        Advance(stages);
+
+        var third = stage.Matches.Single(m => m.HomeSource == "loser:1");
+        (third.HomeTeamId, third.AwayTeamId).ShouldBe((4, 2));
+    }
+
+    [Fact]
+    public void A_third_place_match_is_refused_without_a_full_semi_final()
+    {
+        Should.Throw<FixtureException>(() => Plan(3, new FixtureOptions(FixtureFormats.Knockout, ThirdPlace: true)));
+        Should.Throw<FixtureException>(() => Plan(2, new FixtureOptions(FixtureFormats.Knockout, ThirdPlace: true)));
+        Plan(4, new FixtureOptions(FixtureFormats.Knockout, ThirdPlace: true))[0].Matches.Count.ShouldBe(4);
+        Plan(5, new FixtureOptions(FixtureFormats.Knockout, ThirdPlace: true))[0].Matches.Count.ShouldBe(8);
+    }
+
+    [Fact]
+    public void A_groups_knockout_stage_can_have_a_third_place_match_and_a_league_ignores_the_option()
+    {
+        var stages = Plan(8, new FixtureOptions(FixtureFormats.GroupsKnockout, GroupCount: 2, Advancing: 2, ThirdPlace: true));
+        stages[1].Matches.Count(m => m.HomeSource?.StartsWith("loser:") == true).ShouldBe(1);
+        Plan(4, new FixtureOptions(FixtureFormats.League, ThirdPlace: true))[0].Matches.ShouldNotContain(m => m.HomeSource != null);
+    }
 }

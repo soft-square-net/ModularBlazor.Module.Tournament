@@ -39,6 +39,22 @@ public sealed class FixturesPageTests : TournamentTestContext
     }
 
     [Fact]
+    public void The_third_place_option_is_for_knockouts_and_goes_with_the_request()
+    {
+        var cut = Loaded();
+        cut.FindAll("#mn-third").ShouldBeEmpty(); // a league has no third place
+
+        cut.Find("#mn-format").Change("knockout");
+        cut.Find("#mn-third").Change(true);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/tournament/tournaments/7/fixtures/preview")));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
+        body.RootElement.GetProperty("thirdPlace").GetBoolean().ShouldBeTrue();
+        body.RootElement.GetProperty("format").GetString().ShouldBe("knockout");
+    }
+
+    [Fact]
     public void A_preview_names_the_rounds_from_the_final_and_points_later_rounds_at_earlier_ties()
     {
         var cut = Loaded();

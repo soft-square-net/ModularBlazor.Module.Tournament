@@ -18,27 +18,33 @@ public static class Advancement
         foreach (var stage in stages.Where(s => s.IsKnockout))
         {
             var winners = new Dictionary<int, int?>(); // tie -> winning team
+            var losers = new Dictionary<int, int?>();  // tie -> losing team (for the third-place match)
             var sides = new Dictionary<Match, (int? Home, int? Away)>();
             foreach (var round in stage.Matches.GroupBy(m => m.Round).OrderBy(g => g.Key))
             {
                 foreach (var match in round)
                 {
-                    var home = match.HomeSource is null ? match.HomeTeamId : Source(match.HomeSource, winners, groupStages, sport);
-                    var away = match.AwaySource is null ? match.AwayTeamId : Source(match.AwaySource, winners, groupStages, sport);
+                    var home = match.HomeSource is null ? match.HomeTeamId : Source(match.HomeSource, winners, losers, groupStages, sport);
+                    var away = match.AwaySource is null ? match.AwayTeamId : Source(match.AwaySource, winners, losers, groupStages, sport);
                     sides[match] = (home, away);
                     if (match.HomeSource is not null || match.AwaySource is not null) result[match] = (home, away);
                 }
                 foreach (var tie in round.GroupBy(m => m.Tie))
-                    winners[tie.Key] = Winner([.. tie.OrderBy(m => m.Leg)], sides);
+                {
+                    var winner = Winner([.. tie.OrderBy(m => m.Leg)], sides);
+                    winners[tie.Key] = winner;
+                    losers[tie.Key] = winner is null ? null : Other(tie.OrderBy(m => m.Leg).First(), sides, winner.Value);
+                }
             }
         }
         return result;
     }
 
-    private static int? Source(string source, Dictionary<int, int?> winners, List<Stage> groupStages, SportProfile sport)
+    private static int? Source(string source, Dictionary<int, int?> winners, Dictionary<int, int?> losers, List<Stage> groupStages, SportProfile sport)
     {
         var parts = source.Split(':');
         if (parts is ["winner", var tie] && int.TryParse(tie, out var t)) return winners.GetValueOrDefault(t);
+        if (parts is ["loser", var lost] && int.TryParse(lost, out var l)) return losers.GetValueOrDefault(l);
         if (parts is ["group", var group, var place] && int.TryParse(place, out var rank))
         {
             foreach (var stage in groupStages)
@@ -51,6 +57,14 @@ public static class Advancement
             }
         }
         return null;
+    }
+
+    /// <summary>The other side of a decided tie (a bye has none).</summary>
+    private static int? Other(Match first, Dictionary<Match, (int? Home, int? Away)> sides, int winner)
+    {
+        if (first.IsBye) return null;
+        var (a, b) = sides[first];
+        return winner == a ? b : a;
     }
 
     /// <summary>The team that wins a tie: the bye's team, the better of the score or aggregate, or the shoot-out. Null while undecided.</summary>

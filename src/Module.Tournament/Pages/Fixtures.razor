@@ -55,6 +55,12 @@
           <div class="mud-input-wrapper"><input id="mn-advancing" type="number" min="1" max="8" class="mud-input-slot" @bind="_advancing" /></div>
         </div>
       }
+      @if (_format != "league")
+      {
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="mn-third"><input id="mn-third" type="checkbox" @bind="_thirdPlace" /> @L["Third-place match"]</label>
+        </div>
+      }
       <div class="mud-input-control">
         <label class="mud-input-label" for="mn-shuffle">@L["Shuffle number (empty: keep the seed order)"]</label>
         <div class="mud-input-wrapper"><input id="mn-shuffle" type="number" class="mud-input-slot" @bind="_shuffle" /></div>
@@ -87,6 +93,7 @@
               @foreach (var match in round.OrderBy(m => m.Number))
               {
                 <li data-match="@match.Number">
+                  @if (match.HomeSource?.StartsWith("loser:", StringComparison.Ordinal) == true) { <strong class="mn-third">@L["Third place"]</strong> }
                   <span class="mn-muted">#@match.Number</span>
                   <span dir="auto">@Side(match.HomeTeamId, match.HomeSource)</span>
                   <span class="mn-muted">@(match.IsBye ? "" : L["vs"].Value)</span>
@@ -117,6 +124,7 @@
   private int _groups = 2;
   private int _advancing = 2;
   private int? _shuffle;
+  private bool _thirdPlace;
   private int _version;
   private FixturePlanDto? _plan;
   private bool _saved;
@@ -141,7 +149,7 @@
     }, toast: false);
   }
 
-  private FixtureRequest Request() => new() { Format = _format, Legs = _legs, GroupCount = _groups, Advancing = _advancing, ShuffleSeed = _shuffle };
+  private FixtureRequest Request() => new() { Format = _format, Legs = _legs, GroupCount = _groups, Advancing = _advancing, ShuffleSeed = _shuffle, ThirdPlace = _thirdPlace && _format != "league" };
 
   private async Task PreviewAsync()
   {
@@ -207,6 +215,7 @@
     return parts switch
     {
       ["winner", var tie] => L["Winner of tie {0}", tie],
+      ["loser", var tie] => L["Loser of tie {0}", tie],
       ["group", var group, var place] => L["Group {0}, place {1}", group, place],
       _ => "?",
     };
