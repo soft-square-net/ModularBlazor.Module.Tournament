@@ -257,7 +257,7 @@ public class PublicTests
         (await Widget.Handle(new GetPublicWidgetQuery(1, "standings", "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
 
         Setup(published: true, new FixtureOptions(FixtureFormats.League));
-        (await Widget.Handle(new GetPublicWidgetQuery(1, "scorers", "en"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Widget.Handle(new GetPublicWidgetQuery(1, "nonsense", "en"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
         (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en", Limit: 0), Ct)).Status.ShouldBe(ResultStatus.Invalid);
         (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en", Limit: 99), Ct)).Status.ShouldBe(ResultStatus.Invalid);
         (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en", TeamId: 99), Ct)).Status.ShouldBe(ResultStatus.NotFound);

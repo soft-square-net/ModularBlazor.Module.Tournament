@@ -31,7 +31,7 @@ public static class PublicEndpoints
                 http.Response.Headers.CacheControl = "no-store";
                 return (await sender.Send(new GetPublicWidgetQuery(id, kind, lang, limit, team, string.Equals(digits, "arabic", StringComparison.OrdinalIgnoreCase)), ct)).ToOkResult();
             })
-            .AllowAnonymous().WithName("Tournament_PublicWidget").WithSummary("A fragment for a widget of the public site: the top rows of the standings, or the next matches.");
+            .AllowAnonymous().WithName("Tournament_PublicWidget").WithSummary("A fragment for a widget of the public site: the top rows of the standings, the next matches, or the top scorers.");
 
         pub.MapGet("/reports/{reportId}/match", async (HttpContext http, string reportId, ISender sender, CancellationToken ct, string? lang = null) =>
             {

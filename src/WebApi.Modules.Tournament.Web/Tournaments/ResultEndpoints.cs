@@ -16,6 +16,9 @@ public static class ResultEndpoints
     /// <summary>The body of PUT .../matches/{matchId}/kickoff: the match version the caller read and the kickoff (UTC; null: unschedule).</summary>
     public sealed record MatchKickoff(int Version, DateTimeOffset? KickoffAt);
 
+    /// <summary>The body of PUT .../matches/{matchId}/events: the match version the caller read and the whole list of goals and cards.</summary>
+    public sealed record MatchEvents(int Version, IReadOnlyList<MatchEventDto> Events);
+
     public static void Map(IEndpointRouteBuilder tournaments)
     {
         tournaments.MapGet("/{id:int}/standings", async Task<Results<Ok<StandingsDto>, ProblemHttpResult>> (int id, ISender sender, CancellationToken ct) =>
@@ -33,6 +36,14 @@ public static class ResultEndpoints
         tournaments.MapPut("/{id:int}/matches/{matchId:int}/kickoff", async Task<Results<Ok<FixturePlanDto>, ProblemHttpResult>> (int id, int matchId, MatchKickoff r, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new SetMatchKickoffCommand(id, matchId, r.Version, r.KickoffAt), ct)).ToOkResult())
             .RequirePermission(TournamentPermissions.Score).WithName("Tournament_SetMatchKickoff").WithSummary("Schedules a match, or unschedules it; returns the updated fixtures.");
+
+        tournaments.MapPut("/{id:int}/matches/{matchId:int}/events", async Task<Results<Ok<FixturePlanDto>, ProblemHttpResult>> (int id, int matchId, MatchEvents r, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SetMatchEventsCommand(id, matchId, r.Version, r.Events ?? []), ct)).ToOkResult())
+            .RequirePermission(TournamentPermissions.Score).WithName("Tournament_SetMatchEvents").WithSummary("Replaces the goals and cards of a finished match; returns the updated fixtures.");
+
+        tournaments.MapGet("/{id:int}/scorers", async Task<Results<Ok<ScorersDto>, ProblemHttpResult>> (int id, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetScorersQuery(id), ct)).ToOkResult())
+            .RequirePermission(TournamentPermissions.Read).WithName("Tournament_GetScorers").WithSummary("The top scorers and the cards of a tournament.");
 
         tournaments.MapDelete("/{id:int}/matches/{matchId:int}/result", async Task<Results<Ok<FixturePlanDto>, ProblemHttpResult>> (int id, int matchId, int version, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new ClearResultCommand(id, matchId, version), ct)).ToOkResult())

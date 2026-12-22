@@ -61,6 +61,9 @@ public sealed class RecordResultHandler(IReadRepository<Competition> tournaments
         if (ResultRules.Validate(stage, match, sport, c.HomeScore, c.AwayScore, c.HomePenalties, c.AwayPenalties) is { } error)
             return Result<FixturePlanDto>.Invalid(new ValidationError(nameof(c.HomeScore), error));
 
+        if (EventRules.GoalsExceed(match, match.Events, c.HomeScore, c.AwayScore) is { } tooFew)
+            return Result<FixturePlanDto>.Invalid(new ValidationError(nameof(c.HomeScore), tooFew + " Remove goals from the list first."));
+
         match.RecordResult(c.HomeScore, c.AwayScore, c.HomePenalties, c.AwayPenalties, clock.GetUtcNow());
         if (ResultSupport.ApplyAdvancement(all, sport) is { } conflict) return Result<FixturePlanDto>.Conflict(conflict);
 

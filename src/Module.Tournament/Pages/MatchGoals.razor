@@ -1,0 +1,152 @@
+@page "/tournament/results/{Id:int}/events/{MatchId:int}"
+@inherits TournamentPageBase
+@*
+  The goals and cards of one finished match: a list of rows (kind, team, minute, player, and for a goal the assist) that is
+  saved as a whole to PUT .../matches/{id}/events together with the match version read here. The API checks the rules (a
+  finished match, teams of this match, no more goals for a side than it scored). Needs tournament.score to save.
+  Every text goes through L; names are dir="auto"; the layout uses logical properties, so it mirrors in right-to-left.
+*@
+<PageHeader Title="@L["Goals and cards"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["List the goals and the cards of the match. A goal counts for the team of the player, except an own goal, which counts for the other team. The goals listed cannot be more than the score."]
+    </p>
+    <div class="mn-actions">
+      <a class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" href="tournament/results/@Id">@L["Results"]</a>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_match is null)
+  {
+    @if (_loaded)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["This match was not found."]</p>
+    }
+  }
+  else if (_match.HomeScore is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Record the result of the match first."]</p>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 mn-card" data-match="@_match.Number">
+      <h2 class="mud-typography mud-typography-h6">
+        <span dir="auto">@Name(_match.HomeTeamId)</span> @_match.HomeScore–@_match.AwayScore <span dir="auto">@Name(_match.AwayTeamId)</span>
+      </h2>
+      <ol class="mn-events">
+        @for (var i = 0; i < _rows.Count; i++)
+        {
+          var row = _rows[i];
+          <li class="mn-event" data-row="@i">
+            <select class="mn-kind" aria-label="@L["Kind"]" @bind="row.Kind">
+              @foreach (var kind in Kinds)
+              {
+                <option value="@kind">@KindName(kind)</option>
+              }
+            </select>
+            <select class="mn-team" aria-label="@L["Team"]" @bind="row.TeamId">
+              <option value="@_match.HomeTeamId">@Name(_match.HomeTeamId)</option>
+              <option value="@_match.AwayTeamId">@Name(_match.AwayTeamId)</option>
+            </select>
+            <input type="number" min="1" max="150" class="mn-minute" aria-label="@L["Minute"]" @bind="row.Minute" />
+            <input type="text" dir="auto" maxlength="80" class="mn-player" aria-label="@L["Player"]" placeholder="@L["Player"]" @bind="row.Player" />
+            @if (row.Kind == "goal")
+            {
+              <input type="text" dir="auto" maxlength="80" class="mn-assist" aria-label="@L["Assist"]" placeholder="@L["Assist"]" @bind="row.Assist" />
+            }
+            <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _rows.Remove(row)" disabled="@Busy">@L["Remove"]</button>
+          </li>
+        }
+      </ol>
+      @if (_rows.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["No goals or cards listed."]</p>
+      }
+      <div class="mn-row-actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small mn-add" @onclick="Add" disabled="@Busy">@L["Add event"]</button>
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small mn-save" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  [Parameter] public int Id { get; set; }
+  [Parameter] public int MatchId { get; set; }
+
+  private static readonly string[] Kinds = ["goal", "penalty", "own-goal", "yellow", "red"];
+
+  private sealed class Row
+  {
+    public string Kind { get; set; } = "goal";
+    public int TeamId { get; set; }
+    public int? Minute { get; set; }
+    public string? Player { get; set; }
+    public string? Assist { get; set; }
+  }
+
+  private FixturePlanDto? _plan;
+  private MatchDto? _match;
+  private bool _loaded;
+  private readonly List<Row> _rows = [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () => Show(await Api.GetFixturesAsync(Id)), toast: false);
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private void Show(FixturePlanDto plan)
+  {
+    _plan = plan;
+    _match = plan.Stages.SelectMany(s => s.Matches).FirstOrDefault(m => m.Id == MatchId);
+    _rows.Clear();
+    foreach (var e in _match?.Events ?? [])
+      _rows.Add(new Row { Kind = e.Kind, TeamId = e.TeamId, Minute = e.Minute, Player = e.Player, Assist = e.Assist });
+  }
+
+  private void Add() =>
+      _rows.Add(new Row { TeamId = _match?.HomeTeamId ?? 0, Minute = _rows.Count > 0 ? _rows[^1].Minute : null });
+
+  private async Task SaveAsync()
+  {
+    if (_match is null) return;
+    await RunAsync(async () =>
+    {
+      var events = _rows.Select(r => new MatchEventDto
+      {
+        Kind = r.Kind, TeamId = r.TeamId, Minute = r.Minute ?? 0, Player = r.Player ?? "", Assist = r.Kind == "goal" ? r.Assist : null
+      }).ToList();
+      Show(await Api.SetMatchEventsAsync(Id, MatchId, new MatchEvents { Version = _match.Version ?? 0, Events = events }));
+      await MudTail.ToastAsync(L["Goals and cards of match {0} saved.", _match?.Number ?? 0], "success");
+    });
+  }
+
+  private string KindName(string kind) => kind switch
+  {
+    "goal" => L["Goal"],
+    "penalty" => L["Penalty goal"],
+    "own-goal" => L["Own goal"],
+    "yellow" => L["Yellow card"],
+    _ => L["Red card"],
+  };
+
+  private string Name(int? teamId)
+  {
+    var team = _plan?.Teams.FirstOrDefault(t => t.TeamId == teamId);
+    return team is null ? $"#{teamId}" : (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" || string.IsNullOrEmpty(team.NameEn) ? team.NameAr : team.NameEn);
+  }
+}

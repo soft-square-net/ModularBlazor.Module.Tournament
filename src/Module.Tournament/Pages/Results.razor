@@ -53,6 +53,30 @@
     }
   }
 
+  @if (_scorers is { Scorers.Count: > 0 })
+  {
+    <section class="mud-paper mud-elevation-1 mn-card" data-table="scorers">
+      <h2 class="mud-typography mud-typography-h6">@L["Top scorers"]</h2>
+      <table class="mn-table">
+        <thead>
+          <tr><th scope="col">#</th><th scope="col">@L["Player"]</th><th scope="col">@L["Team"]</th><th scope="col">@L["Goals"]</th><th scope="col">@L["Assists"]</th></tr>
+        </thead>
+        <tbody>
+          @foreach (var row in _scorers.Scorers.Take(10))
+          {
+            <tr>
+              <td>@row.Rank</td>
+              <td dir="auto">@row.Player</td>
+              <td dir="auto">@Name(row.TeamId)</td>
+              <td><strong>@row.Goals</strong></td>
+              <td>@row.Assists</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
   @if (_plan is null || _plan.Stages.Count == 0)
   {
     <p class="mud-typography mud-typography-body2 mn-muted">@L["This tournament has no fixtures yet."]</p>
@@ -117,6 +141,7 @@
                     @if (match.HomeScore is not null)
                     {
                       <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => ClearAsync(match)" disabled="@Busy">@L["Clear"]</button>
+                      <a class="mn-events-link" href="tournament/results/@Id/events/@match.Id">@L["Goals and cards"]@(match.Events is { Count: > 0 } ? $" ({match.Events.Count})" : "")</a>
                       <span class="mn-report">
                         <input type="text" dir="ltr" maxlength="64" class="mn-report-id" aria-label="@L["Match report (post public id)"]" placeholder="@L["Match report (post public id)"]" @bind="edit.Report" />
                         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => LinkReportAsync(match)" disabled="@(Busy || string.IsNullOrWhiteSpace(edit.Report) || edit.Report.Trim() == match.ReportPublicId)">@L["Link report"]</button>
@@ -163,6 +188,7 @@
 
   private FixturePlanDto? _plan;
   private StandingsDto? _standings;
+  private ScorersDto? _scorers;
   private readonly Dictionary<int, Edit> _edits = [];
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -177,6 +203,7 @@
       var plan = await Api.GetFixturesAsync(Id);
       var standings = await Api.GetStandingsAsync(Id);
       Show(plan, standings);
+      try { _scorers = await Api.GetScorersAsync(Id); } catch (Exception) { _scorers = null; } // the table is a nicety: the page works without it
       if (ReportMatch is { } matchId && !string.IsNullOrWhiteSpace(ReportId)
           && plan.Stages.SelectMany(st => st.Matches).FirstOrDefault(m => m.Id == matchId) is { } made)
         EditOf(made).Report = ReportId.Trim();

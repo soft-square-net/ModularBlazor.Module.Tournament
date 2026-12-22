@@ -12,7 +12,7 @@ public sealed record PublicTournamentDto(int Id, string Name, string Sport, Date
 
 /// <summary>
 /// A public tournament page: <see cref="Sections"/> holds the finished HTML fragments by name
-/// (<c>teams</c>, <c>standings</c>, <c>fixtures</c>, <c>bracket</c>; only those with something to show).
+/// (<c>teams</c>, <c>standings</c>, <c>fixtures</c>, <c>bracket</c>, <c>scorers</c>; only those with something to show).
 /// <see cref="Stamp"/> grows with every change to the tournament, its fixtures or any result, so a cache can key on it.
 /// </summary>
 public sealed record PublicTournamentPage(int Id, string Name, string Sport, DateOnly? StartsOn, DateOnly? EndsOn, int Stamp, IReadOnlyDictionary<string, string> Sections,
@@ -92,6 +92,7 @@ public sealed class GetPublicTournamentHandler(IReadRepository<Competition> tour
         var rounds = plan.Stages.Where(s => s.Kind != "knockout").ToList();
         if (rounds.Count > 0) sections["fixtures"] = html.Fixtures(rounds);
         if (plan.Stages.FirstOrDefault(s => s.Kind == "knockout") is { } knockout) sections["bracket"] = html.Bracket(knockout);
+        if (MatchStats.Build(saved).Scorers is { Count: > 0 } scorers) sections["scorers"] = html.Scorers(scorers);
 
         var scheduled = plan.Stages.SelectMany(st => st.Matches)
             .Where(m => !m.IsBye && m.KickoffAt is not null && m.HomeTeamId is not null && m.AwayTeamId is not null)
@@ -162,8 +163,8 @@ public sealed class GetPublicTeamHandler(IReadRepository<Competition> tournament
 public sealed record PublicFragment(int TournamentId, int Stamp, string Html);
 
 /// <summary>
-/// The top <paramref name="Limit"/> rows of each table (<c>standings</c>), or the next <paramref name="Limit"/> matches not yet
-/// played (<c>next</c>), of one team when <paramref name="TeamId"/> is given. Not found for a draft, unknown tournament or
+/// The top <paramref name="Limit"/> rows of each table (<c>standings</c>), the next <paramref name="Limit"/> matches not yet
+/// played (<c>next</c>), or the top scorers (<c>scorers</c>), of one team when <paramref name="TeamId"/> is given. Not found for a draft, unknown tournament or
 /// team, and for "next" when nothing is left to play.
 /// </summary>
 public sealed record GetPublicWidgetQuery(int TournamentId, string Kind, string? Language, int Limit = 5, int? TeamId = null, bool ArabicDigits = false) : IQuery<Result<PublicFragment>>;
@@ -177,7 +178,7 @@ public sealed class GetPublicWidgetHandler(IReadRepository<Competition> tourname
     {
         var language = PublicSupport.CheckLanguage(q.Language);
         if (!language.IsSuccess) return Result<PublicFragment>.Invalid(language.ValidationErrors);
-        if (q.Kind is not ("standings" or "next")) return Result<PublicFragment>.Invalid(new ValidationError("kind", "kind is standings or next."));
+        if (q.Kind is not ("standings" or "next" or "scorers")) return Result<PublicFragment>.Invalid(new ValidationError("kind", "kind is standings, next or scorers."));
         if (q.Limit is < 1 or > MaxLimit) return Result<PublicFragment>.Invalid(new ValidationError("limit", $"limit is 1 to {MaxLimit}."));
         var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(q.TournamentId), ct);
         if (tournament is null || !tournament.Published || (q.TeamId is int t && tournament.Teams.All(x => x.TeamId != t)))
@@ -188,6 +189,15 @@ public sealed class GetPublicWidgetHandler(IReadRepository<Competition> tourname
         var plan = new FixturePlanDto(q.TournamentId, saved.Count > 0, [.. saved.Select(FixturePlans.ToDto)], names);
         var html = new PublicHtml(q.Language!, q.ArabicDigits, plan);
         var stamp = PublicSupport.Stamp(tournament, saved);
+
+        if (q.Kind == "scorers")
+        {
+            var scorers = MatchStats.Build(saved).Scorers;
+            if (q.TeamId is int only) scorers = [.. scorers.Where(r => r.TeamId == only)];
+            return scorers.Count == 0
+                ? Result<PublicFragment>.NotFound("No goals yet.")
+                : new PublicFragment(q.TournamentId, stamp, html.Scorers(scorers, q.Limit, heading: false));
+        }
 
         if (q.Kind == "standings")
         {

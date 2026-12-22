@@ -25,3 +25,10 @@
 .mn-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .mn-table th, .mn-table td { padding-block: 4px; padding-inline: 8px; text-align: start; border-block-end: 1px solid var(--mud-palette-lines-default); }
 .mn-score { inline-size: 4.5em; text-align: center; }
+
+/* Goals and cards of a match (Pages/MatchGoals.razor). */
+.mn-events { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mn-event { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mn-event input[type=text] { inline-size: 12em; }
+.mn-event .mn-minute { inline-size: 4.5em; text-align: center; }
+.mn-events-link { margin-inline-start: 8px; }
