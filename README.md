@@ -139,6 +139,22 @@ it. Every change bumps the match version, so the public stamp moves and caches r
 a "Live" / "مباشر" label and the minute, and the module publishes `tournament.live-score-changed.v1`. The Results page has the live
 fields beside each unplayed match. Database: `matches.LiveHomeScore`, `LiveAwayScore`, `LiveMinute` (migration `AddLiveScore`, four providers).
 
+### Social posts for finished matches
+
+The module posts nothing to a social network itself, and needs no code for it: a finished match's **report** is a Content post, and
+Module.Social already turns every published Content story into a **draft** post per matching rule (it never sends anything: a
+person with `social.publish` sends, edits, schedules or cancels the draft). So the way for a finished match to reach Social is:
+
+1. Record the result, then **Create report** on the Results page (see "Creating a report from the Results page"), write it, link it, and publish the post.
+2. In Social, a rule (an account plus optional filters: languages, sections, categories) matches the published report like any story. To keep
+   match reports apart from other news, put them in their own section or category in Content and filter the rule by it.
+3. The draft's text is the rule's template with the report's title (for example "الأهلي 2 - 1 الزمالك"); a person reviews and sends it from Social's Posts page.
+
+If the report is changed after it was published, Social flags the unsent draft ("the story changed"); if it is unpublished, Social flags every
+post of it and deletes none on the network. A match without a published report makes no Social draft. Not built, by choice: creating the
+report automatically when a result is recorded, and direct drafts in Social from `tournament.result-recorded.v1`. Either would be a new task
+(Content and Tournament, or Social).
+
 ### Goals and cards
 
 A finished match may list its events: `kind` is `goal`, `penalty`, `own-goal`, `yellow` or `red`; `teamId` is the team of the player
