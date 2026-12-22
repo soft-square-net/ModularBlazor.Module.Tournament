@@ -215,6 +215,10 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<DateTime?>("PlayedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("ReportPublicId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<int>("Round")
                         .HasColumnType("int");
 

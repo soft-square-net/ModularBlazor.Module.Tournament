@@ -23,6 +23,9 @@ public static class TournamentEvents
     /// <summary>Published when the details of a published tournament change (names, dates), so caches renew.</summary>
     public const string TournamentChanged = "tournament.tournament-changed.v1";
 
+    /// <summary>Published when a match report is linked or unlinked (<c>PublicId</c> null).</summary>
+    public const string ReportChanged = "tournament.report-changed.v1";
+
     /// <summary>Published when a match result is recorded or corrected, in the same save.</summary>
     public const string ResultRecorded = "tournament.result-recorded.v1";
 

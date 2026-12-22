@@ -29,6 +29,7 @@ public sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         match.Property(m => m.Group).HasMaxLength(8);
         match.Property(m => m.HomeSource).HasMaxLength(32);
         match.Property(m => m.AwaySource).HasMaxLength(32);
+        match.Property(m => m.ReportPublicId).HasMaxLength(Match.MaxReportIdLength);
         match.HasIndex(m => new { m.StageId, m.Number }).IsUnique();
         match.Property(m => m.Version).IsConcurrencyToken();
         match.HasIndex(m => m.TournamentId);

@@ -41,7 +41,9 @@ public class PublicTests
         return tournament;
     }
 
-    private GetPublicTournamentHandler Page => new(_tournaments, _stages, _teams);
+    private readonly IReportSource _reports = Substitute.For<IReportSource>();
+
+    private GetPublicTournamentHandler Page => new(_tournaments, _stages, _teams, _reports);
 
     [Fact]
     public async Task A_draft_looks_exactly_like_a_tournament_that_does_not_exist()
@@ -169,7 +171,7 @@ public class PublicTests
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.League));
 
-        var page = (await new GetPublicTeamHandler(_tournaments, _stages, _teams).Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
+        var page = (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _reports).Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
 
         page.Name.ShouldBe("Team 2");
         System.Text.RegularExpressions.Regex.Matches(page.Html, "class=\"tournament-match\"").Count.ShouldBe(3); // plays the 3 others
@@ -180,10 +182,10 @@ public class PublicTests
     public async Task A_team_that_is_not_in_the_tournament_or_a_draft_is_not_found()
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.League));
-        (await new GetPublicTeamHandler(_tournaments, _stages, _teams).Handle(new GetPublicTeamQuery(1, 99, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _reports).Handle(new GetPublicTeamQuery(1, 99, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
 
         Setup(published: false, new FixtureOptions(FixtureFormats.League));
-        (await new GetPublicTeamHandler(_tournaments, _stages, _teams).Handle(new GetPublicTeamQuery(1, 1, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _reports).Handle(new GetPublicTeamQuery(1, 1, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]
@@ -267,5 +269,60 @@ public class PublicTests
         Setup(published: true, new FixtureOptions(FixtureFormats.League), teams: 2, play: stages => stages[0].Matches.ToList().ForEach(m => m.RecordResult(1, 0, null, null, TestClock.Start)));
 
         (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    private static void Finish(List<Stage> stages, string report)
+    {
+        var match = stages[0].Matches.First();
+        match.RecordResult(2, 1, null, null, TestClock.Start);
+        match.SetReport(report);
+    }
+
+    [Fact]
+    public async Task A_published_report_shows_as_a_link_on_its_match_in_the_page_language()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages => Finish(stages, "abc123"));
+        _reports.ResolveAsync(Arg.Any<IReadOnlyCollection<string>>(), "ar", Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, ReportLink> { ["abc123"] = new("تقرير", "/ar/news/x") });
+
+        var html = (await Page.Handle(new GetPublicTournamentQuery(1, "ar"), Ct)).Value.Sections["fixtures"];
+
+        html.ShouldContain("<a class=\"match-report\" href=\"/ar/news/x\" title=\"تقرير\">تقرير المباراة</a>");
+        System.Text.RegularExpressions.Regex.Matches(html, "match-report").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_report_that_is_not_published_or_not_found_shows_no_link_and_the_page_still_answers()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages => Finish(stages, "abc123"));
+        _reports.ResolveAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<string, ReportLink>());
+
+        var result = await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Sections["fixtures"].ShouldNotContain("match-report");
+    }
+
+    [Fact]
+    public async Task Without_any_report_nothing_is_looked_up()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct);
+
+        await _reports.DidNotReceiveWithAnyArgs().ResolveAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task A_report_title_and_address_are_encoded()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages => Finish(stages, "abc123"));
+        _reports.ResolveAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, ReportLink> { ["abc123"] = new("\"><script>x()</script>", "/en/a?b=1&c=2") });
+
+        var html = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Sections["fixtures"];
+
+        html.ShouldNotContain("<script");
+        html.ShouldContain("&amp;c=2");
     }
 }

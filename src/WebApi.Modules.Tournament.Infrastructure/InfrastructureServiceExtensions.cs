@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Data;
+using soft.square.net.WebApi.Modules.Tournament.Infrastructure.Http;
 using soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data;
 
 namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure;
@@ -18,6 +19,15 @@ public static class InfrastructureServiceExtensions
     {
         services.AddTenantDbContext<TournamentDbContext>();
         services.AddIntegrationEvents<TournamentDbContext>(o => o.Source = "tournament");
+        // Match reports are Content posts, looked up anonymously through the gateway on the module's one HttpClient (no redirects, no cookies).
+        services.AddSingleton(_ => new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+        }) { Timeout = TimeSpan.FromSeconds(100), MaxResponseContentBufferSize = 1024 * 1024 });
+        services.AddScoped<UseCases.Public.IReportSource, Http.HttpReportSource>();
         return services;
     }
 }

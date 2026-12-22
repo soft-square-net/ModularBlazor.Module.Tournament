@@ -11,7 +11,7 @@ namespace soft.square.net.WebApi.Modules.Tournament.UseCases.Public;
 /// handlers, no links the module did not build. Names are wrapped in <c>&lt;bdi&gt;</c> so an Arabic name in an English page (or
 /// the other way round) keeps its own direction. Module.Site owns the CSS and the page <c>dir</c>.
 /// </summary>
-public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDto plan)
+public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDto plan, IReadOnlyDictionary<string, ReportLink>? reports = null)
 {
     private readonly bool _arabic = language.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
     private readonly Dictionary<int, ParticipantNameDto> _teams = plan.Teams.ToDictionary(t => t.TeamId);
@@ -26,7 +26,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["team"] = "الفريق", ["P"] = "لعب", ["W"] = "فاز", ["D"] = "تعادل", ["L"] = "خسر", ["GF"] = "له", ["GA"] = "عليه", ["GD"] = "الفارق", ["Pts"] = "نقاط",
         ["group"] = "المجموعة {0}", ["round"] = "الجولة {0}", ["final"] = "النهائي", ["semi"] = "نصف النهائي", ["quarter"] = "ربع النهائي", ["roundof"] = "دور الـ{0}",
         ["vs"] = "ضد", ["bye"] = "يتأهل مباشرة", ["winner"] = "الفائز من المواجهة {0}", ["groupplace"] = "المجموعة {0}، المركز {1}", ["pens"] = "ركلات الترجيح",
-        ["leg"] = "المباراة {0}", ["matches"] = "مباريات الفريق", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
+        ["leg"] = "المباراة {0}", ["report"] = "تقرير المباراة", ["matches"] = "مباريات الفريق", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -35,7 +35,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["team"] = "Team", ["P"] = "P", ["W"] = "W", ["D"] = "D", ["L"] = "L", ["GF"] = "GF", ["GA"] = "GA", ["GD"] = "GD", ["Pts"] = "Pts",
         ["group"] = "Group {0}", ["round"] = "Round {0}", ["final"] = "Final", ["semi"] = "Semi-finals", ["quarter"] = "Quarter-finals", ["roundof"] = "Round of {0}",
         ["vs"] = "vs", ["bye"] = "Bye: goes through", ["winner"] = "Winner of tie {0}", ["groupplace"] = "Group {0}, place {1}", ["pens"] = "pens",
-        ["leg"] = "Leg {0}", ["matches"] = "Team matches", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
+        ["leg"] = "Leg {0}", ["report"] = "Match report", ["matches"] = "Team matches", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
     };
 
     public string T(string key, params object[] args) => string.Format(CultureInfo.InvariantCulture, (_arabic ? Ar : En)[key], args.Select(a => (object)Num(a)).ToArray());
@@ -161,6 +161,8 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         else sb.Append($"<span class=\"match-vs\">{E(T("vs"))}</span>");
         sb.Append($" <span class=\"match-away\">{Side(m.AwayTeamId, m.AwaySource)}</span>");
         if (stage.Legs == 2 && !(stage.Kind == "knockout" && m.Round == stage.Rounds)) sb.Append($" <span class=\"match-leg\">({E(T("leg", m.Leg))})</span>");
+        if (m.ReportPublicId is { } report && reports is not null && reports.TryGetValue(report, out var link))
+            sb.Append($" <a class=\"match-report\" href=\"{E(link.Href)}\" title=\"{E(link.Title)}\">{E(T("report"))}</a>");
         return sb.Append("</li>").ToString();
     }
 

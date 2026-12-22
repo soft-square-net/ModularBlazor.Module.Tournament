@@ -172,4 +172,58 @@ public class ResultHandlers
         result.Status.ShouldBe(ResultStatus.Conflict);
         await _stages.DidNotReceiveWithAnyArgs().DeleteRangeAsync(default(IEnumerable<Stage>)!, Ct);
     }
+
+    private SetMatchReportHandler Report => new(_tournaments, _stages, _teams, _events);
+
+    [Fact]
+    public async Task A_finished_match_can_be_given_a_report_and_it_is_announced()
+    {
+        var stages = Setup(2, new FixtureOptions(FixtureFormats.League));
+        var match = stages[0].Matches.First();
+        match.RecordResult(1, 0, null, null, _clock.Now);
+
+        var result = await Report.Handle(new SetMatchReportCommand(1, match.Id, match.Version, " abc-123_X "), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        match.ReportPublicId.ShouldBe("abc-123_X");
+        result.Value.Stages[0].Matches.Single(m => m.Id == match.Id).ReportPublicId.ShouldBe("abc-123_X");
+        _events.Received(1).Publish(TournamentEvents.ReportChanged, Arg.Any<MatchReportEvent>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task A_match_without_a_result_cannot_have_a_report_but_can_be_unlinked()
+    {
+        var stages = Setup(2, new FixtureOptions(FixtureFormats.League));
+        var match = stages[0].Matches.First();
+
+        (await Report.Handle(new SetMatchReportCommand(1, match.Id, match.Version, "abc"), Ct)).Status.ShouldBe(ResultStatus.Conflict);
+        (await Report.Handle(new SetMatchReportCommand(1, match.Id, match.Version, null), Ct)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("has space")]
+    [InlineData("<script>")]
+    [InlineData("a/b")]
+    public async Task A_report_id_is_checked(string id)
+    {
+        var stages = Setup(2, new FixtureOptions(FixtureFormats.League));
+        var match = stages[0].Matches.First();
+        match.RecordResult(1, 0, null, null, _clock.Now);
+
+        (await Report.Handle(new SetMatchReportCommand(1, match.Id, match.Version, id), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task A_stale_version_is_a_conflict_and_clearing_the_result_drops_the_report()
+    {
+        var stages = Setup(2, new FixtureOptions(FixtureFormats.League));
+        var match = stages[0].Matches.First();
+        match.RecordResult(1, 0, null, null, _clock.Now);
+        match.SetReport("abc");
+
+        (await Report.Handle(new SetMatchReportCommand(1, match.Id, match.Version - 1, "x"), Ct)).Status.ShouldBe(ResultStatus.Conflict);
+        await new ClearResultHandler(_tournaments, _stages, _teams, _events).Handle(new ClearResultCommand(1, match.Id, match.Version), Ct);
+
+        match.ReportPublicId.ShouldBeNull();
+    }
 }

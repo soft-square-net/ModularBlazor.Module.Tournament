@@ -30,8 +30,28 @@ public sealed class ResultsPageTests : TournamentTestContext
 
         var played = cut.Find("li[data-match='1']");
         played.QuerySelectorAll("input")[0].GetAttribute("value").ShouldBe("2");
-        played.QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Clear"]);
+        played.QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Clear", "Link report"]);
         cut.Find("li[data-match='2']").QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save"]);
+    }
+
+    [Fact]
+    public void Linking_a_report_sends_the_post_id_and_the_version_of_the_match()
+    {
+        var cut = Loaded();
+        var played = cut.Find("li[data-match='1']");
+        played.QuerySelector("input.mn-report-id")!.Change(" abc-123 ");
+
+        cut.Find("li[data-match='1'] .mn-report button").Click();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/11/report")));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
+        body.RootElement.GetProperty("publicId").GetString().ShouldBe("abc-123");
+    }
+
+    [Fact]
+    public void An_open_match_has_no_report_field()
+    {
+        Loaded().Find("li[data-match='2']").QuerySelectorAll("input.mn-report-id").Length.ShouldBe(0);
     }
 
     [Fact]

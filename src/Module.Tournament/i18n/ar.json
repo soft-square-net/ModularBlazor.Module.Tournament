@@ -111,5 +111,10 @@
   "Home penalties": "ركلات صاحب الأرض",
   "Away penalties": "ركلات الضيف",
   "Result of match {0} saved.": "حُفظت نتيجة المباراة {0}.",
-  "Result of match {0} cleared.": "مُسحت نتيجة المباراة {0}."
+  "Result of match {0} cleared.": "مُسحت نتيجة المباراة {0}.",
+  "Match report (post public id)": "تقرير المباراة (المعرّف العام للمنشور)",
+  "Link report": "ربط التقرير",
+  "Unlink report": "فك الربط",
+  "Report of match {0} linked.": "تم ربط تقرير المباراة {0}.",
+  "Report of match {0} unlinked.": "تم فك ربط تقرير المباراة {0}."
 }

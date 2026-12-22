@@ -106,6 +106,14 @@
                     @if (match.HomeScore is not null)
                     {
                       <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => ClearAsync(match)" disabled="@Busy">@L["Clear"]</button>
+                      <span class="mn-report">
+                        <input type="text" dir="ltr" maxlength="64" class="mn-report-id" aria-label="@L["Match report (post public id)"]" placeholder="@L["Match report (post public id)"]" @bind="edit.Report" />
+                        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => LinkReportAsync(match)" disabled="@(Busy || string.IsNullOrWhiteSpace(edit.Report) || edit.Report.Trim() == match.ReportPublicId)">@L["Link report"]</button>
+                        @if (match.ReportPublicId is not null)
+                        {
+                          <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => UnlinkReportAsync(match)" disabled="@Busy">@L["Unlink report"]</button>
+                        }
+                      </span>
                     }
                   }
                 </li>
@@ -127,6 +135,7 @@
     public int? Away { get; set; }
     public int? HomePens { get; set; }
     public int? AwayPens { get; set; }
+    public string? Report { get; set; }
   }
 
   private FixturePlanDto? _plan;
@@ -158,7 +167,7 @@
   private Edit EditOf(MatchDto match)
   {
     if (!_edits.TryGetValue(match.Id ?? 0, out var edit))
-        _edits[match.Id ?? 0] = edit = new Edit { Home = match.HomeScore, Away = match.AwayScore, HomePens = match.HomePenalties, AwayPens = match.AwayPenalties };
+        _edits[match.Id ?? 0] = edit = new Edit { Home = match.HomeScore, Away = match.AwayScore, HomePens = match.HomePenalties, AwayPens = match.AwayPenalties, Report = match.ReportPublicId };
     return edit;
   }
 
@@ -173,6 +182,27 @@
       });
       Show(plan, await Api.GetStandingsAsync(Id));
       await MudTail.ToastAsync(L["Result of match {0} saved.", match.Number], "success");
+    });
+  }
+
+  private async Task LinkReportAsync(MatchDto match)
+  {
+    var id = EditOf(match).Report?.Trim();
+    await RunAsync(async () =>
+    {
+      var plan = await Api.SetMatchReportAsync(Id, match.Id ?? 0, new MatchReport { Version = match.Version ?? 0, PublicId = id });
+      Show(plan, await Api.GetStandingsAsync(Id));
+      await MudTail.ToastAsync(L["Report of match {0} linked.", match.Number], "success");
+    });
+  }
+
+  private async Task UnlinkReportAsync(MatchDto match)
+  {
+    await RunAsync(async () =>
+    {
+      var plan = await Api.SetMatchReportAsync(Id, match.Id ?? 0, new MatchReport { Version = match.Version ?? 0, PublicId = null });
+      Show(plan, await Api.GetStandingsAsync(Id));
+      await MudTail.ToastAsync(L["Report of match {0} unlinked.", match.Number], "success");
     });
   }
 

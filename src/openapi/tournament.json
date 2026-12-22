@@ -857,6 +857,59 @@
         }
       }
     },
+    "/api/tournament/tournaments/{id}/matches/{matchId}/report": {
+      "put": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Links a Content post as the match's report, or unlinks it; returns the updated fixtures.",
+        "operationId": "Tournament_SetMatchReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixturePlanDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/public/tournaments": {
       "get": {
         "tags": [
@@ -1250,6 +1303,31 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "reportPublicId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MatchReport": {
+        "required": [
+          "version",
+          "publicId"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publicId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

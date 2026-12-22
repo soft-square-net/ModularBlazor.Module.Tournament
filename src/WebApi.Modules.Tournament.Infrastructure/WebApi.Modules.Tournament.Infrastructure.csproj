@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WebApi.Modules.Tournament.Core\WebApi.Modules.Tournament.Core.csproj" />
+    <ProjectReference Include="..\WebApi.Modules.Tournament.UseCases\WebApi.Modules.Tournament.UseCases.csproj" />
   </ItemGroup>
 
 </Project>

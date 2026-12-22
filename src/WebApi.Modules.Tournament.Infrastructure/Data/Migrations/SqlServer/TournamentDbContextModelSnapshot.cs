@@ -225,6 +225,10 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<DateTimeOffset?>("PlayedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("ReportPublicId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<int>("Round")
                         .HasColumnType("int");
 
