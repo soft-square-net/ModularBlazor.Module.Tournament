@@ -121,5 +121,6 @@
   "Set kickoff": "تحديد الموعد",
   "Unschedule": "إلغاء الموعد",
   "Kickoff of match {0} set.": "تم تحديد موعد المباراة {0}.",
-  "Match {0} unscheduled.": "أُلغي موعد المباراة {0}."
+  "Match {0} unscheduled.": "أُلغي موعد المباراة {0}.",
+  "Create report": "إنشاء تقرير"
 }
