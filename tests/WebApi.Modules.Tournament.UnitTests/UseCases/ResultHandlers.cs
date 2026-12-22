@@ -226,4 +226,50 @@ public class ResultHandlers
 
         match.ReportPublicId.ShouldBeNull();
     }
+
+    private SetMatchKickoffHandler Kickoff => new(_tournaments, _stages, _teams);
+
+    [Fact]
+    public async Task A_match_is_scheduled_in_utc_and_unscheduled_with_null()
+    {
+        var stages = Setup(4, new FixtureOptions(FixtureFormats.League));
+        var match = stages[0].Matches.First();
+        var at = new DateTimeOffset(2027, 3, 5, 18, 30, 0, TimeSpan.FromHours(2));
+
+        var result = await Kickoff.Handle(new SetMatchKickoffCommand(1, match.Id, match.Version, at), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        match.KickoffAt.ShouldBe(at);
+        match.KickoffAt!.Value.Offset.ShouldBe(TimeSpan.Zero);
+        result.Value.Stages[0].Matches.Single(m => m.Id == match.Id).KickoffAt.ShouldBe(at);
+        await _stages.Received(1).UpdateAsync(stages[0], Ct);
+
+        (await Kickoff.Handle(new SetMatchKickoffCommand(1, match.Id, match.Version, null), Ct)).IsSuccess.ShouldBeTrue();
+        match.KickoffAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_same_kickoff_again_changes_nothing_and_a_stale_version_or_odd_date_is_refused()
+    {
+        var stages = Setup(4, new FixtureOptions(FixtureFormats.League));
+        var match = stages[0].Matches.First();
+        var at = new DateTimeOffset(2027, 3, 5, 18, 30, 0, TimeSpan.Zero);
+        await Kickoff.Handle(new SetMatchKickoffCommand(1, match.Id, match.Version, at), Ct);
+        var version = match.Version;
+
+        (await Kickoff.Handle(new SetMatchKickoffCommand(1, match.Id, version, at), Ct)).IsSuccess.ShouldBeTrue();
+        match.Version.ShouldBe(version);
+        (await Kickoff.Handle(new SetMatchKickoffCommand(1, match.Id, version - 1, null), Ct)).Status.ShouldBe(ResultStatus.Conflict);
+        (await Kickoff.Handle(new SetMatchKickoffCommand(1, match.Id, version, new DateTimeOffset(1800, 1, 1, 0, 0, 0, TimeSpan.Zero)), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Kickoff.Handle(new SetMatchKickoffCommand(1, 99999, 0, at), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task A_bye_is_not_scheduled()
+    {
+        var stages = Setup(3, new FixtureOptions(FixtureFormats.Knockout));
+        var bye = stages[0].Matches.First(m => m.IsBye);
+
+        (await Kickoff.Handle(new SetMatchKickoffCommand(1, bye.Id, bye.Version, DateTimeOffset.UtcNow), Ct)).Status.ShouldBe(ResultStatus.Conflict);
+    }
 }

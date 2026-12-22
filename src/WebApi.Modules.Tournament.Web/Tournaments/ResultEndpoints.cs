@@ -13,6 +13,9 @@ public static class ResultEndpoints
     /// <summary>The body of PUT .../matches/{matchId}/report: the match version the caller read and the post's public id (null or empty: unlink).</summary>
     public sealed record MatchReport(int Version, string? PublicId);
 
+    /// <summary>The body of PUT .../matches/{matchId}/kickoff: the match version the caller read and the kickoff (UTC; null: unschedule).</summary>
+    public sealed record MatchKickoff(int Version, DateTimeOffset? KickoffAt);
+
     public static void Map(IEndpointRouteBuilder tournaments)
     {
         tournaments.MapGet("/{id:int}/standings", async Task<Results<Ok<StandingsDto>, ProblemHttpResult>> (int id, ISender sender, CancellationToken ct) =>
@@ -26,6 +29,10 @@ public static class ResultEndpoints
         tournaments.MapPut("/{id:int}/matches/{matchId:int}/report", async Task<Results<Ok<FixturePlanDto>, ProblemHttpResult>> (int id, int matchId, MatchReport r, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new SetMatchReportCommand(id, matchId, r.Version, r.PublicId), ct)).ToOkResult())
             .RequirePermission(TournamentPermissions.Score).WithName("Tournament_SetMatchReport").WithSummary("Links a Content post as the match's report, or unlinks it; returns the updated fixtures.");
+
+        tournaments.MapPut("/{id:int}/matches/{matchId:int}/kickoff", async Task<Results<Ok<FixturePlanDto>, ProblemHttpResult>> (int id, int matchId, MatchKickoff r, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SetMatchKickoffCommand(id, matchId, r.Version, r.KickoffAt), ct)).ToOkResult())
+            .RequirePermission(TournamentPermissions.Score).WithName("Tournament_SetMatchKickoff").WithSummary("Schedules a match, or unschedules it; returns the updated fixtures.");
 
         tournaments.MapDelete("/{id:int}/matches/{matchId:int}/result", async Task<Results<Ok<FixturePlanDto>, ProblemHttpResult>> (int id, int matchId, int version, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new ClearResultCommand(id, matchId, version), ct)).ToOkResult())

@@ -15,7 +15,11 @@ public sealed record PublicTournamentDto(int Id, string Name, string Sport, Date
 /// (<c>teams</c>, <c>standings</c>, <c>fixtures</c>, <c>bracket</c>; only those with something to show).
 /// <see cref="Stamp"/> grows with every change to the tournament, its fixtures or any result, so a cache can key on it.
 /// </summary>
-public sealed record PublicTournamentPage(int Id, string Name, string Sport, DateOnly? StartsOn, DateOnly? EndsOn, int Stamp, IReadOnlyDictionary<string, string> Sections);
+public sealed record PublicTournamentPage(int Id, string Name, string Sport, DateOnly? StartsOn, DateOnly? EndsOn, int Stamp, IReadOnlyDictionary<string, string> Sections,
+    IReadOnlyList<PublicMatchDto>? Matches = null);
+
+/// <summary>A scheduled match as data, for structured data on the page: both teams named in the page's language, when it kicks off (UTC), the score once it is finished.</summary>
+public sealed record PublicMatchDto(int Id, int Round, string Home, string Away, DateTimeOffset KickoffAt, int? HomeScore, int? AwayScore);
 
 /// <summary>A public team page within a tournament.</summary>
 public sealed record PublicTeamPage(int TournamentId, int TeamId, string Name, int Stamp, string Html);
@@ -86,7 +90,12 @@ public sealed class GetPublicTournamentHandler(IReadRepository<Competition> tour
         if (rounds.Count > 0) sections["fixtures"] = html.Fixtures(rounds);
         if (plan.Stages.FirstOrDefault(s => s.Kind == "knockout") is { } knockout) sections["bracket"] = html.Bracket(knockout);
 
-        return new PublicTournamentPage(tournament.Id, PublicSupport.Name(tournament, q.Language), tournament.Sport, tournament.StartsOn, tournament.EndsOn, PublicSupport.Stamp(tournament, saved), sections);
+        var scheduled = plan.Stages.SelectMany(st => st.Matches)
+            .Where(m => !m.IsBye && m.KickoffAt is not null && m.HomeTeamId is not null && m.AwayTeamId is not null)
+            .OrderBy(m => m.KickoffAt).ThenBy(m => m.Number)
+            .Select(m => new PublicMatchDto(m.Id, m.Round, html.TeamName(m.HomeTeamId!.Value), html.TeamName(m.AwayTeamId!.Value), m.KickoffAt!.Value, m.HomeScore, m.AwayScore)).ToList();
+
+        return new PublicTournamentPage(tournament.Id, PublicSupport.Name(tournament, q.Language), tournament.Sport, tournament.StartsOn, tournament.EndsOn, PublicSupport.Stamp(tournament, saved), sections, scheduled);
     }
 }
 

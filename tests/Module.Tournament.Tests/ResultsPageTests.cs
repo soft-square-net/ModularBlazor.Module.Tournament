@@ -30,8 +30,8 @@ public sealed class ResultsPageTests : TournamentTestContext
 
         var played = cut.Find("li[data-match='1']");
         played.QuerySelectorAll("input")[0].GetAttribute("value").ShouldBe("2");
-        played.QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Clear", "Link report"]);
-        cut.Find("li[data-match='2']").QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save"]);
+        played.QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Set kickoff", "Clear", "Link report"]);
+        cut.Find("li[data-match='2']").QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Set kickoff"]);
     }
 
     [Fact]
@@ -46,6 +46,19 @@ public sealed class ResultsPageTests : TournamentTestContext
         cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/11/report")));
         using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
         body.RootElement.GetProperty("publicId").GetString().ShouldBe("abc-123");
+    }
+
+    [Fact]
+    public void Setting_a_kickoff_sends_it_in_utc_with_the_version_of_the_match()
+    {
+        var cut = Loaded();
+        cut.Find("li[data-match='2'] input.mn-kickoff-at").Change("2027-03-05T18:30");
+
+        cut.Find("li[data-match='2'] .mn-kickoff button").Click();
+
+        cut.WaitForAssertion(() => Api.Calls.Any(c => c.Item1 == "PUT" && c.Item2.EndsWith("/kickoff", StringComparison.Ordinal)).ShouldBeTrue());
+        using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
+        body.RootElement.GetProperty("kickoffAt").GetDateTimeOffset().ShouldBe(new DateTimeOffset(2027, 3, 5, 18, 30, 0, TimeSpan.Zero));
     }
 
     [Fact]

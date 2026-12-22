@@ -325,4 +325,37 @@ public class PublicTests
         html.ShouldNotContain("<script");
         html.ShouldContain("&amp;c=2");
     }
+
+    [Fact]
+    public async Task Only_scheduled_matches_with_both_teams_known_are_listed_as_data_in_the_pages_language()
+    {
+        var at = new DateTimeOffset(2027, 3, 5, 18, 30, 0, TimeSpan.Zero);
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), teams: 4, play: stages =>
+        {
+            var matches = stages[0].Matches.ToList();
+            matches[1].SetKickoff(at.AddDays(1));
+            matches[0].SetKickoff(at);
+        });
+
+        var ar = (await Page.Handle(new GetPublicTournamentQuery(1, "ar"), Ct)).Value;
+        var en = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value;
+
+        ar.Matches!.Select(m => m.KickoffAt).ShouldBe([at, at.AddDays(1)]);
+        ar.Matches![0].Home.ShouldStartWith("فريق");
+        en.Matches![0].Home.ShouldStartWith("Team");
+        en.Matches![0].HomeScore.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Without_a_schedule_there_is_no_match_data_and_a_kickoff_changes_the_stamp()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+        var before = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value;
+        before.Matches.ShouldBeEmpty();
+
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages => stages[0].Matches.First().SetKickoff(DateTimeOffset.UtcNow));
+        var after = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value;
+
+        after.Stamp.ShouldNotBe(before.Stamp);
+    }
 }

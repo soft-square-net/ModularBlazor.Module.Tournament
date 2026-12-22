@@ -206,6 +206,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<bool>("IsBye")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("KickoffAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("Leg")
                         .HasColumnType("int");
 

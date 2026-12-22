@@ -75,6 +75,9 @@ public sealed class Match : ITenantOwned
     public int? HomePenalties { get; private set; }
     public int? AwayPenalties { get; private set; }
     public DateTimeOffset? PlayedAt { get; private set; }
+
+    /// <summary>When the match is to be played (UTC); null while it is not scheduled. Used by the public page's structured data (schema.org <c>SportsEvent</c>).</summary>
+    public DateTimeOffset? KickoffAt { get; private set; }
     public int Version { get; private set; }
 
     /// <summary>The public id of the Content post that reports on this match (a post of any kind); null: no report. Only a finished match has one.</summary>
@@ -95,6 +98,13 @@ public sealed class Match : ITenantOwned
         HomePenalties = homePenalties;
         AwayPenalties = awayPenalties;
         PlayedAt = now;
+        Version++;
+    }
+
+    /// <summary>Schedules the match (or, with null, unschedules it).</summary>
+    public void SetKickoff(DateTimeOffset? at)
+    {
+        KickoffAt = at?.ToUniversalTime();
         Version++;
     }
 
