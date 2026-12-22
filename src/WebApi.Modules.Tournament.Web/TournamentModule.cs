@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts;
-using soft.square.net.WebApi.Contracts.Providers;
-using soft.square.net.WebApi.Modules.Tournament.UseCases.Packs;
 using soft.square.net.WebApi.Modules.Tournament.Web.Configurations;
 
 namespace soft.square.net.WebApi.Modules.Tournament.Web;
@@ -17,15 +15,12 @@ public sealed class TournamentModule : IRuntimeModule
 {
     public ModuleManifest Manifest { get; } = new("tournament", "Tournament", "0.1.0", "tournament")
     {
-        Description = "Tournament: notes per tenant (the template's example; replace with the module's own features).",
+        Description = "Tournaments of any sport, football first: teams, tournaments and their participants; fixtures, results and standings follow.",
         DefaultSettings = new Dictionary<string, string?> { ["Tournament:MaxPageSize"] = "100" },
         Permissions = TournamentPermissions.All,
-        // Integration event patterns this module handles: the host binds the module's queue to them at install.
+        // The module publishes tournament-published / -unpublished; it subscribes to nothing and has no live topics yet.
         Subscriptions = TournamentEvents.Subscriptions,
-        // Live topic kinds (tournament:note:{id}) and the permission a browser needs to subscribe to one.
-        LiveTopics = TournamentEvents.LiveTopicKinds,
-        // Notes in configuration packs (the key is the module id); ServiceConfigs registers the contributor.
-        Providers = [new ModuleProvider(ProviderContracts.ConfigurationPack, NotePackContributor.ModuleKey)]
+        LiveTopics = TournamentEvents.LiveTopicKinds
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);

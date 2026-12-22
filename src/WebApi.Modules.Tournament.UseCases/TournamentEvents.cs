@@ -8,36 +8,27 @@ namespace soft.square.net.WebApi.Modules.Tournament.UseCases;
 /// <list type="bullet">
 /// <item>Event types are <c>&lt;module&gt;.&lt;event&gt;.v&lt;n&gt;</c>. Never change a published version's data: add a
 /// <c>v2</c> next to it.</item>
-/// <item>Other modules subscribe with their own copy of the data record; nothing here is shared with them.</item>
-/// <item>The patterns this module subscribes to are listed twice: in the manifest (<see cref="Subscriptions"/>, read by
-/// the host at install to bind the module's queue) and in <c>ServiceConfigs</c> (the handlers).</item>
-/// <item>Live topics are <c>tournament:&lt;kind&gt;:&lt;key&gt;</c>; the manifest declares each kind with the
-/// permission a subscriber needs (<see cref="LiveTopicKinds"/>).</item>
+/// <item>Other modules (Site's cache, Search, Widgets, Social) subscribe with their own copy of the data record.</item>
+/// <item>The module subscribes to nothing yet, and has no live topics (live scores are not in v1).</item>
 /// </list>
 /// </summary>
 public static class TournamentEvents
 {
-    /// <summary>Published when a note is edited, in the same save as the change (see <c>EditNoteHandler</c>).</summary>
-    public const string NoteEdited = "tournament.note-edited.v1";
+    /// <summary>Published when a tournament becomes public, in the same save as the change.</summary>
+    public const string TournamentPublished = "tournament.tournament-published.v1";
 
-    /// <summary>Every note event of this module ('*' matches inside one word).</summary>
-    public const string AnyNoteEvent = "tournament.note-*.v1";
+    /// <summary>Published when a public tournament is taken down.</summary>
+    public const string TournamentUnpublished = "tournament.tournament-unpublished.v1";
 
-    /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [AnyNoteEvent];
+    /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>): none yet.</summary>
+    public static IReadOnlyList<string> Subscriptions { get; } = [];
 
-    /// <summary>What an event is about: <c>note:{id}</c>.</summary>
-    public static string NoteSubject(int id) => $"note:{id.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>The live topic kinds this module offers (the manifest's <c>LiveTopics</c>): none yet.</summary>
+    public static IReadOnlyList<LiveTopic> LiveTopicKinds { get; } = [];
 
-    /// <summary>The live topic kind of one note: <c>tournament:note:{id}</c>.</summary>
-    public const string NoteTopicKind = "note";
-
-    /// <summary>The live topic kinds this module offers, with the permission a subscriber needs (the manifest's <c>LiveTopics</c>).</summary>
-    public static IReadOnlyList<LiveTopic> LiveTopicKinds { get; } = [new(NoteTopicKind, TournamentPermissions.Read)];
-
-    /// <summary>The live topic of one note; a browser subscribes to the same text through <c>ILiveChannel</c>.</summary>
-    public static string NoteTopic(int id) => LiveTopics.Of("tournament", NoteTopicKind, id.ToString(CultureInfo.InvariantCulture));
+    /// <summary>What an event is about: <c>tournament:{id}</c>.</summary>
+    public static string TournamentSubject(int id) => $"tournament:{id.ToString(CultureInfo.InvariantCulture)}";
 }
 
-/// <summary>The data of <see cref="TournamentEvents.NoteEdited"/>.</summary>
-public sealed record NoteEdited(int Id, int Version, string Title);
+/// <summary>The data of <see cref="TournamentEvents.TournamentPublished"/> and <see cref="TournamentEvents.TournamentUnpublished"/>.</summary>
+public sealed record TournamentPublication(int Id, int Version, string NameAr, string NameEn, string Sport);

@@ -2,7 +2,8 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
-using soft.square.net.WebApi.Modules.Tournament.Core.NoteAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 
 namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data;
 
@@ -21,7 +22,9 @@ public sealed class TournamentDbContext(DbContextOptions<TournamentDbContext> op
 
     protected override bool UsesIntegrationEvents => true;
 
-    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<Competition> Tournaments => Set<Competition>();
+    public DbSet<Participant> Participants => Set<Participant>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
