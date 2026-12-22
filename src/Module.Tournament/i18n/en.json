@@ -10,5 +10,6 @@
   "Set kickoff": "Set kickoff",
   "Unschedule": "Unschedule",
   "Kickoff of match {0} set.": "Kickoff of match {0} set.",
-  "Match {0} unscheduled.": "Match {0} unscheduled."
+  "Match {0} unscheduled.": "Match {0} unscheduled.",
+  "Create report": "Create report"
 }

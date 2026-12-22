@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.Module.Tournament.Pages;
 
 namespace soft.square.net.Module.Tournament.Tests;
@@ -30,7 +32,7 @@ public sealed class ResultsPageTests : TournamentTestContext
 
         var played = cut.Find("li[data-match='1']");
         played.QuerySelectorAll("input")[0].GetAttribute("value").ShouldBe("2");
-        played.QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Set kickoff", "Clear", "Link report"]);
+        played.QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Set kickoff", "Clear", "Link report", "Create report"]);
         cut.Find("li[data-match='2']").QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Set kickoff"]);
     }
 
@@ -59,6 +61,42 @@ public sealed class ResultsPageTests : TournamentTestContext
         cut.WaitForAssertion(() => Api.Calls.Any(c => c.Item1 == "PUT" && c.Item2.EndsWith("/kickoff", StringComparison.Ordinal)).ShouldBeTrue());
         using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
         body.RootElement.GetProperty("kickoffAt").GetDateTimeOffset().ShouldBe(new DateTimeOffset(2027, 3, 5, 18, 30, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void Create_report_sends_the_writer_to_contents_with_the_kind_a_title_from_the_result_and_the_way_back()
+    {
+        var cut = Loaded();
+
+        cut.Find("li[data-match='1'] .mn-create-report").Click();
+
+        var uri = new Uri(Services.GetRequiredService<NavigationManager>().Uri);
+        uri.AbsolutePath.ShouldEndWith("/contents");
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        query["newKind"].ShouldBe("post.match-report");
+        query["newTitle"].ShouldBe("Al Ahly 2–1 Masry");
+        query["returnTo"].ShouldBe("tournament/results/8?match=11");
+    }
+
+    [Fact]
+    public void Coming_back_with_a_post_id_fills_that_matchs_report_field_and_links_nothing()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/tournament/results/8?match=11&report=post-42");
+
+        var cut = Loaded();
+
+        cut.WaitForAssertion(() => cut.Find("li[data-match='1'] input.mn-report-id").GetAttribute("value").ShouldBe("post-42"));
+        Api.Calls.ShouldNotContain(c => c.Item1 == "PUT");
+    }
+
+    [Fact]
+    public void A_match_with_a_report_has_no_create_button()
+    {
+        Api.ReportOfMatch11 = "abc";
+
+        var cut = Loaded();
+
+        cut.FindAll("li[data-match='1'] .mn-create-report").ShouldBeEmpty();
     }
 
     [Fact]

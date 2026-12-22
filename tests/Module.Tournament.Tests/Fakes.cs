@@ -106,6 +106,9 @@ public sealed class FakeApi : HttpMessageHandler
 
     public string? LastBody { get; private set; }
 
+    /// <summary>When set, match 11 is served with this report linked.</summary>
+    public string? ReportOfMatch11 { get; set; }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.Content is not null) LastBody = await request.Content.ReadAsStringAsync(cancellationToken);
@@ -116,7 +119,8 @@ public sealed class FakeApi : HttpMessageHandler
     {
         var path = request.RequestUri!.PathAndQuery;
         Calls.Add((request.Method.Method, path));
-        if (path == "/api/tournament/tournaments/8/fixtures") return Json(SavedPlan);
+        if (path == "/api/tournament/tournaments/8/fixtures")
+            return Json(ReportOfMatch11 is null ? SavedPlan : SavedPlan.Replace("\"id\": 11, \"version\": 1,", $"\"id\": 11, \"version\": 1, \"reportPublicId\": \"{ReportOfMatch11}\","));
         if (path == "/api/tournament/tournaments/8/standings") return Json(Standings);
         if (path == "/api/tournament/tournaments/8/matches/12/result" && request.Method == HttpMethod.Put) return Json(SavedPlan);
         if (path == "/api/tournament/tournaments/8/matches/11/report" && request.Method == HttpMethod.Put) return Json(SavedPlan);

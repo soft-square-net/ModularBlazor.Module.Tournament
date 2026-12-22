@@ -136,6 +136,14 @@ Module.Site shows the pages `/{lang}/tournaments`, `/{lang}/tournaments/{id}` an
 Events for caches and other modules: `tournament.tournament-published.v1`, `...-unpublished.v1`, `...-changed.v1` (a
 published tournament's details changed), `tournament.result-recorded.v1` and `...-cleared.v1`.
 
+### Creating a report from the Results page
+
+A finished match without a report has a **Create report** button. It opens Content's new-post form (`contents?newKind=post.match-report&newTitle=...&returnTo=...`)
+with the match report kind (`post.match-report`, DynamicFields' starter library; the tenant must have it) and a title made of the
+result, such as "Al Ahly 2–1 Masry". After saving the draft, its page offers "Back, with this post's id", which returns to the
+Results page with `?match={id}&report={publicId}`; the match's report field is filled in and **Link report** links it. Needs
+Module.Content (the link is a page of the same app). Not done yet: the report page's link back to its match.
+
 ### Match kickoff
 
 A match may be scheduled: `PUT /api/tournament/tournaments/{id}/matches/{matchId}/kickoff` with `{ "version": n, "kickoffAt": "2027-03-05T18:30:00Z" }`
