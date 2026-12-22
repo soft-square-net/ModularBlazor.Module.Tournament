@@ -79,16 +79,16 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         return sb.Append("</ul></section>").ToString();
     }
 
-    public string Standings(IReadOnlyList<StandingsTableDto> tables)
+    public string Standings(IReadOnlyList<StandingsTableDto> tables, int? limit = null, bool heading = true)
     {
-        var sb = new StringBuilder($"<section class=\"tournament-standings\" data-section=\"standings\"><h2>{E(T("standings"))}</h2>");
+        var sb = new StringBuilder($"<section class=\"tournament-standings\" data-section=\"standings\">{(heading ? $"<h2>{E(T("standings"))}</h2>" : "")}");
         foreach (var table in tables)
         {
             var title = table.Group is null ? T("table") : T("group", table.Group);
             sb.Append($"<table class=\"tournament-table\" data-group=\"{E(table.Group ?? "")}\"><caption>{E(title)}</caption><thead><tr><th scope=\"col\">#</th><th scope=\"col\">{E(T("team"))}</th>");
             foreach (var h in new[] { "P", "W", "D", "L", "GF", "GA", "GD", "Pts" }) sb.Append($"<th scope=\"col\">{E(T(h))}</th>");
             sb.Append("</tr></thead><tbody>");
-            foreach (var r in table.Rows)
+            foreach (var r in limit is { } n ? table.Rows.Take(n) : table.Rows)
                 sb.Append($"<tr data-team=\"{r.TeamId}\"><td>{Num(r.Rank)}</td><th scope=\"row\"><bdi>{E(TeamName(r.TeamId))}</bdi></th>" +
                     $"<td>{Num(r.Played)}</td><td>{Num(r.Won)}</td><td>{Num(r.Drawn)}</td><td>{Num(r.Lost)}</td><td>{Num(r.GoalsFor)}</td><td>{Num(r.GoalsAgainst)}</td><td>{Num(r.GoalDifference)}</td><td><strong>{Num(r.Points)}</strong></td></tr>");
             sb.Append("</tbody></table>");
@@ -126,6 +126,14 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
             sb.Append("</ol></div>");
         }
         return sb.Append("</div></section>").ToString();
+    }
+
+    /// <summary>The next matches as a short list (no heading): the home and away sides and the stage's round.</summary>
+    public string NextMatches(IEnumerable<(StageDto Stage, MatchDto Match)> matches)
+    {
+        var sb = new StringBuilder("<section class=\"tournament-next\" data-section=\"next\"><ol class=\"tournament-round\">");
+        foreach (var (stage, m) in matches) sb.Append(MatchItem(stage, m));
+        return sb.Append("</ol></section>").ToString();
     }
 
     public string Team(int teamId, StandingsTableDto? table, IEnumerable<StageDto> stages)

@@ -26,6 +26,13 @@ public static class PublicEndpoints
             })
             .AllowAnonymous().WithName("Tournament_PublicGet").WithSummary("A published tournament: teams, standings, fixtures and bracket as HTML fragments.");
 
+        pub.MapGet("/tournaments/{id:int}/widgets/{kind}", async (HttpContext http, int id, string kind, ISender sender, CancellationToken ct, string? lang = null, int limit = 5, int? team = null, string? digits = null) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await sender.Send(new GetPublicWidgetQuery(id, kind, lang, limit, team, string.Equals(digits, "arabic", StringComparison.OrdinalIgnoreCase)), ct)).ToOkResult();
+            })
+            .AllowAnonymous().WithName("Tournament_PublicWidget").WithSummary("A fragment for a widget of the public site: the top rows of the standings, or the next matches.");
+
         pub.MapGet("/tournaments/{id:int}/teams/{teamId:int}", async (HttpContext http, int id, int teamId, ISender sender, CancellationToken ct, string? lang = null, string? digits = null) =>
             {
                 http.Response.Headers.CacheControl = "no-store";

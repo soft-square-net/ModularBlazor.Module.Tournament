@@ -221,4 +221,51 @@ public class PublicTests
         await handler.Handle(new EditTournamentCommand(1, tournament.Version, "الدوري 3", null, null, null, null), Ct);
         events.Received(1).Publish(TournamentEvents.TournamentChanged, Arg.Any<TournamentPublication>(), Arg.Any<string>());
     }
+
+    private GetPublicWidgetHandler Widget => new(_tournaments, _stages, _teams);
+
+    [Fact]
+    public async Task The_standings_widget_shows_only_the_top_rows_and_no_heading()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        var html = (await Widget.Handle(new GetPublicWidgetQuery(1, "standings", "en", Limit: 2), Ct)).Value.Html;
+
+        System.Text.RegularExpressions.Regex.Matches(html, "<tr data-team").Count.ShouldBe(2);
+        html.ShouldNotContain("<h2>");
+    }
+
+    [Fact]
+    public async Task The_next_matches_skip_played_ones_and_can_follow_one_team()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages => stages[0].Matches.First().RecordResult(1, 0, null, null, TestClock.Start));
+
+        var all = (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en", Limit: 20), Ct)).Value.Html;
+        var one = (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en", Limit: 20, TeamId: 1), Ct)).Value.Html;
+
+        System.Text.RegularExpressions.Regex.Matches(all, "class=\"tournament-match\"").Count.ShouldBe(5); // 6 matches, 1 played
+        System.Text.RegularExpressions.Regex.Matches(one, "class=\"tournament-match\"").Count.ShouldBeLessThan(3);
+        all.ShouldNotContain("<h2>");
+    }
+
+    [Fact]
+    public async Task A_widget_of_a_draft_or_with_bad_input_is_refused()
+    {
+        Setup(published: false, new FixtureOptions(FixtureFormats.League));
+        (await Widget.Handle(new GetPublicWidgetQuery(1, "standings", "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+        (await Widget.Handle(new GetPublicWidgetQuery(1, "scorers", "en"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en", Limit: 0), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en", Limit: 99), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en", TeamId: 99), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task With_nothing_left_to_play_the_next_widget_has_nothing_to_show()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), teams: 2, play: stages => stages[0].Matches.ToList().ForEach(m => m.RecordResult(1, 0, null, null, TestClock.Start)));
+
+        (await Widget.Handle(new GetPublicWidgetQuery(1, "next", "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+    }
 }

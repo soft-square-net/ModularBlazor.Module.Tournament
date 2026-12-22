@@ -952,6 +952,78 @@
         }
       }
     },
+    "/api/tournament/public/tournaments/{id}/widgets/{kind}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "A fragment for a widget of the public site: the top rows of the standings, or the next matches.",
+        "operationId": "Tournament_PublicWidget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "digits",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicFragment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/public/tournaments/{id}/teams/{teamId}": {
       "get": {
         "tags": [
@@ -1344,6 +1416,27 @@
             "type": "string"
           },
           "shortName": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicFragment": {
+        "required": [
+          "tournamentId",
+          "stamp",
+          "html"
+        ],
+        "type": "object",
+        "properties": {
+          "tournamentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stamp": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "html": {
             "type": "string"
           }
         }

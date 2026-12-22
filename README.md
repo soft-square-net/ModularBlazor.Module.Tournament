@@ -122,6 +122,7 @@ its fixtures and every result.
 | `GET /public/tournaments?lang=&page=&pageSize=` | the published tournaments, newest first: id, name in the language, sport, dates, team count |
 | `GET /public/tournaments/{id}?lang=&digits=` | `{ name, sport, startsOn, endsOn, stamp, sections }` with `sections` = finished HTML by name: `teams`, `standings` (a table per group), `fixtures` (league and group rounds), `bracket` (the knockout rounds); only sections with something to show |
 | `GET /public/tournaments/{id}/teams/{teamId}?lang=&digits=` | one team's place in its table and its matches, as HTML |
+| `GET /public/tournaments/{id}/widgets/{standings\|next}?lang=&limit=&team=&digits=` | `{ html, stamp }` for Module.Widgets: the top `limit` rows of each table (1 to 20), or the next `limit` matches not yet played, of one team when `team` is given; 404 when there is nothing to show |
 
 The HTML follows the Widgets convention: every value HTML-encoded, no script, no `style`, no event handlers, no links; names
 inside `<bdi>` so Arabic and English names keep their direction in either page; semantic `<table>` with `scope`;

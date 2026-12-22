@@ -105,3 +105,51 @@ public sealed class GetPublicTeamHandler(IReadRepository<Competition> tournament
         return new PublicTeamPage(q.TournamentId, q.TeamId, html.TeamName(q.TeamId), PublicSupport.Stamp(tournament, saved), html.Team(q.TeamId, table, plan.Stages));
     }
 }
+
+/// <summary>A finished HTML fragment for a widget of the public site (Module.Widgets): no page around it.</summary>
+public sealed record PublicFragment(int TournamentId, int Stamp, string Html);
+
+/// <summary>
+/// The top <paramref name="Limit"/> rows of each table (<c>standings</c>), or the next <paramref name="Limit"/> matches not yet
+/// played (<c>next</c>), of one team when <paramref name="TeamId"/> is given. Not found for a draft, unknown tournament or
+/// team, and for "next" when nothing is left to play.
+/// </summary>
+public sealed record GetPublicWidgetQuery(int TournamentId, string Kind, string? Language, int Limit = 5, int? TeamId = null, bool ArabicDigits = false) : IQuery<Result<PublicFragment>>;
+
+public sealed class GetPublicWidgetHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams)
+    : IQueryHandler<GetPublicWidgetQuery, Result<PublicFragment>>
+{
+    public const int MaxLimit = 20;
+
+    public async ValueTask<Result<PublicFragment>> Handle(GetPublicWidgetQuery q, CancellationToken ct)
+    {
+        var language = PublicSupport.CheckLanguage(q.Language);
+        if (!language.IsSuccess) return Result<PublicFragment>.Invalid(language.ValidationErrors);
+        if (q.Kind is not ("standings" or "next")) return Result<PublicFragment>.Invalid(new ValidationError("kind", "kind is standings or next."));
+        if (q.Limit is < 1 or > MaxLimit) return Result<PublicFragment>.Invalid(new ValidationError("limit", $"limit is 1 to {MaxLimit}."));
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(q.TournamentId), ct);
+        if (tournament is null || !tournament.Published || (q.TeamId is int t && tournament.Teams.All(x => x.TeamId != t)))
+            return Result<PublicFragment>.NotFound(Checks.NotFound("Tournament", q.TournamentId));
+
+        var saved = await stages.ListAsync(new StagesReadSpec(q.TournamentId), ct);
+        var names = await FixturePlans.Names(teams, tournament, ct);
+        var plan = new FixturePlanDto(q.TournamentId, saved.Count > 0, [.. saved.Select(FixturePlans.ToDto)], names);
+        var html = new PublicHtml(q.Language!, q.ArabicDigits, plan);
+        var stamp = PublicSupport.Stamp(tournament, saved);
+
+        if (q.Kind == "standings")
+        {
+            var tables = StandingsBuilder.Build(tournament, saved);
+            if (q.TeamId is int team) tables = [.. tables.Where(x => x.Rows.Any(r => r.TeamId == team))];
+            return tables.Count == 0
+                ? Result<PublicFragment>.NotFound("No standings yet.")
+                : new PublicFragment(q.TournamentId, stamp, html.Standings(tables, q.Limit, heading: false));
+        }
+
+        var next = plan.Stages.SelectMany(s => s.Matches.Select(m => (Stage: s, Match: m)))
+            .Where(x => !x.Match.IsBye && x.Match.HomeScore is null && x.Match.HomeTeamId is not null && x.Match.AwayTeamId is not null
+                        && (q.TeamId is null || x.Match.HomeTeamId == q.TeamId || x.Match.AwayTeamId == q.TeamId))
+            .Take(q.Limit).ToList();
+        return next.Count == 0 ? Result<PublicFragment>.NotFound("Nothing left to play.") : new PublicFragment(q.TournamentId, stamp, html.NextMatches(next));
+    }
+}
