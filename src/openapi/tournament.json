@@ -856,6 +856,158 @@
           }
         }
       }
+    },
+    "/api/tournament/public/tournaments": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The published tournaments, newest first.",
+        "operationId": "Tournament_PublicList",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPageOfPublicTournamentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tournament/public/tournaments/{id}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "A published tournament: teams, standings, fixtures and bracket as HTML fragments.",
+        "operationId": "Tournament_PublicGet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "digits",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTournamentPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tournament/public/tournaments/{id}/teams/{teamId}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "One team's page in a published tournament.",
+        "operationId": "Tournament_PublicTeam",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "digits",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTeamPage"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1193,6 +1345,159 @@
           },
           "shortName": {
             "type": "string"
+          }
+        }
+      },
+      "PublicTeamPage": {
+        "required": [
+          "tournamentId",
+          "teamId",
+          "name",
+          "stamp",
+          "html"
+        ],
+        "type": "object",
+        "properties": {
+          "tournamentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "stamp": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "html": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicTournamentDto": {
+        "required": [
+          "id",
+          "name",
+          "sport",
+          "startsOn",
+          "endsOn",
+          "teamCount",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sport": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "teamCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PublicTournamentPage": {
+        "required": [
+          "id",
+          "name",
+          "sport",
+          "startsOn",
+          "endsOn",
+          "stamp",
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sport": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "stamp": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sections": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResultPageOfPublicTournamentDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicTournamentDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1704,6 +2009,9 @@
     },
     {
       "name": "Tournaments"
+    },
+    {
+      "name": "Public"
     }
   ]
 }

@@ -1,0 +1,224 @@
+using Ardalis.Specification;
+using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
+using soft.square.net.WebApi.Modules.Tournament.UseCases;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Public;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Tournaments;
+
+namespace soft.square.net.WebApi.Modules.Tournament.UnitTests.UseCases;
+
+/// <summary>The public pages: only published tournaments, finished encoded HTML, the language and digit options.</summary>
+public class PublicTests
+{
+    private readonly IReadRepository<Competition> _tournaments = Substitute.For<IReadRepository<Competition>>();
+    private readonly IReadRepository<Stage> _stages = Substitute.For<IReadRepository<Stage>>();
+    private readonly IReadRepository<Team> _teams = Substitute.For<IReadRepository<Team>>();
+    private readonly TestClock _clock = new();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private Competition Setup(bool published, FixtureOptions options, int teams = 4, Action<List<Stage>>? play = null, string nameAr = "الدوري")
+    {
+        var tournament = Competition.Create("user-1", nameAr, "League", "football", null, null, _clock.Now);
+        var list = new List<Team>();
+        for (var i = 1; i <= teams; i++)
+        {
+            tournament.AddTeam(i, _clock.Now);
+            var team = Team.Create("user-1", $"فريق {i}", $"Team {i}", null, _clock.Now);
+            typeof(Team).GetProperty(nameof(Team.Id))!.SetValue(team, i);
+            list.Add(team);
+        }
+        if (published) tournament.Publish(_clock.Now);
+        var stages = FixtureGenerator.Generate(Enumerable.Range(1, teams).ToList(), options).Select(p => Stage.From(1, p)).ToList();
+        play?.Invoke(stages);
+        _tournaments.FirstOrDefaultAsync(Arg.Any<ISpecification<Competition>>(), Arg.Any<CancellationToken>()).Returns(tournament);
+        _stages.ListAsync(Arg.Any<ISpecification<Stage>>(), Arg.Any<CancellationToken>()).Returns(stages);
+        _teams.ListAsync(Arg.Any<ISpecification<Team>>(), Arg.Any<CancellationToken>()).Returns(list);
+        return tournament;
+    }
+
+    private GetPublicTournamentHandler Page => new(_tournaments, _stages, _teams);
+
+    [Fact]
+    public async Task A_draft_looks_exactly_like_a_tournament_that_does_not_exist()
+    {
+        Setup(published: false, new FixtureOptions(FixtureFormats.League));
+
+        var result = await Page.Handle(new GetPublicTournamentQuery(1, "ar"), Ct);
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+        result.Errors.ShouldNotContain(e => e.Contains("draft", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task A_language_code_is_required_and_checked()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        (await Page.Handle(new GetPublicTournamentQuery(1, null), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Page.Handle(new GetPublicTournamentQuery(1, "ar\"><script>"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task A_league_has_teams_standings_and_fixtures_but_no_bracket()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        var page = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value;
+
+        page.Sections.Keys.ShouldBe(["teams", "standings", "fixtures"], ignoreOrder: true);
+        page.Name.ShouldBe("League");
+        page.Sections["standings"].ShouldContain("<table class=\"tournament-table\"");
+        page.Sections["standings"].ShouldContain("<bdi>Team 1</bdi>");
+        page.Sections["fixtures"].ShouldContain("Round 1");
+    }
+
+    [Fact]
+    public async Task A_knockout_has_a_bracket_with_round_names_and_sources()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.Knockout));
+
+        var sections = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Sections;
+
+        sections.Keys.ShouldBe(["teams", "bracket"], ignoreOrder: true);
+        sections["bracket"].ShouldContain("Semi-finals");
+        sections["bracket"].ShouldContain("Final");
+        sections["bracket"].ShouldContain("Winner of tie 1");
+    }
+
+    [Fact]
+    public async Task Groups_then_knockout_has_all_four_sections()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.GroupsKnockout, GroupCount: 2, Advancing: 2), teams: 8);
+
+        var sections = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Sections;
+
+        sections.Keys.ShouldBe(["teams", "standings", "fixtures", "bracket"], ignoreOrder: true);
+        sections["standings"].ShouldContain("Group A");
+        sections["bracket"].ShouldContain("Group A, place 1");
+    }
+
+    [Fact]
+    public async Task In_arabic_texts_are_arabic_and_names_are_the_arabic_names()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        var page = (await Page.Handle(new GetPublicTournamentQuery(1, "ar"), Ct)).Value;
+
+        page.Name.ShouldBe("الدوري");
+        page.Sections["standings"].ShouldContain("الترتيب");
+        page.Sections["standings"].ShouldContain("<bdi>فريق 1</bdi>");
+        page.Sections["fixtures"].ShouldContain("الجولة 1");
+    }
+
+    [Fact]
+    public async Task Arabic_indic_digits_are_an_option_and_never_change_the_markup_structure()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages => stages[0].Matches.First().RecordResult(2, 1, null, null, TestClock.Start));
+
+        var latin = (await Page.Handle(new GetPublicTournamentQuery(1, "ar"), Ct)).Value.Sections["standings"];
+        var arabic = (await Page.Handle(new GetPublicTournamentQuery(1, "ar", ArabicDigits: true), Ct)).Value.Sections["standings"];
+
+        arabic.ShouldContain("٣"); // three points
+        latin.ShouldNotContain("٣");
+        System.Text.RegularExpressions.Regex.Replace(arabic, "[\u0660-\u0669]", "0").Length.ShouldBe(System.Text.RegularExpressions.Regex.Replace(latin, "[0-9]", "0").Length);
+    }
+
+    [Fact]
+    public async Task Every_value_is_html_encoded()
+    {
+        var tournament = Setup(published: true, new FixtureOptions(FixtureFormats.League));
+        var evil = Team.Create("u", "<script>alert(1)</script>", "\"><img src=x onerror=alert(1)>", null, _clock.Now);
+        typeof(Team).GetProperty(nameof(Team.Id))!.SetValue(evil, 1);
+        _teams.ListAsync(Arg.Any<ISpecification<Team>>(), Arg.Any<CancellationToken>()).Returns([evil]);
+
+        foreach (var lang in new[] { "ar", "en" })
+        {
+            var sections = (await Page.Handle(new GetPublicTournamentQuery(1, lang), Ct)).Value.Sections;
+            foreach (var html in sections.Values)
+            {
+                html.ShouldNotContain("<script");
+                html.ShouldNotContain("<img");
+                System.Text.RegularExpressions.Regex.IsMatch(html, "<(?!/?(section|h[1-6]|ul|ol|li|table|caption|thead|tbody|tr|th|td|strong|span|bdi|p|div)[ >])").ShouldBeFalse(); // only the tags the module writes
+            }
+            sections["teams"].ShouldContain("&lt;");
+        }
+        tournament.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task The_stamp_grows_with_every_result()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages => stages[0].Matches.First().RecordResult(1, 0, null, null, TestClock.Start));
+        var before = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Stamp;
+        var after = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Stamp;
+        after.ShouldBe(before);
+
+        var stages = await _stages.ListAsync(new StagesReadSpec(1), Ct);
+        stages[0].Matches.First().RecordResult(2, 0, null, null, TestClock.Start);
+
+        (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Stamp.ShouldBe(before + 1);
+    }
+
+    [Fact]
+    public async Task A_team_page_has_the_teams_place_and_only_its_matches()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        var page = (await new GetPublicTeamHandler(_tournaments, _stages, _teams).Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
+
+        page.Name.ShouldBe("Team 2");
+        System.Text.RegularExpressions.Regex.Matches(page.Html, "class=\"tournament-match\"").Count.ShouldBe(3); // plays the 3 others
+        page.Html.ShouldContain("Place");
+    }
+
+    [Fact]
+    public async Task A_team_that_is_not_in_the_tournament_or_a_draft_is_not_found()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+        (await new GetPublicTeamHandler(_tournaments, _stages, _teams).Handle(new GetPublicTeamQuery(1, 99, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+
+        Setup(published: false, new FixtureOptions(FixtureFormats.League));
+        (await new GetPublicTeamHandler(_tournaments, _stages, _teams).Handle(new GetPublicTeamQuery(1, 1, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task The_list_pages_published_tournaments_with_the_language_name()
+    {
+        var published = Competition.Create("u", "الدوري", "League", null, null, null, _clock.Now);
+        _tournaments.ListAsync(Arg.Any<ISpecification<Competition>>(), Arg.Any<CancellationToken>()).Returns([published]);
+        _tournaments.CountAsync(Arg.Any<ISpecification<Competition>>(), Arg.Any<CancellationToken>()).Returns(1);
+        var handler = new ListPublicTournamentsHandler(_tournaments, Options.Create(new TournamentOptions { MaxPageSize = 50 }));
+
+        var en = (await handler.Handle(new ListPublicTournamentsQuery("en"), Ct)).Value;
+        var ar = (await handler.Handle(new ListPublicTournamentsQuery("ar"), Ct)).Value;
+
+        en.Items.Single().Name.ShouldBe("League");
+        ar.Items.Single().Name.ShouldBe("الدوري");
+        (await handler.Handle(new ListPublicTournamentsQuery("en", 1, 500), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task Editing_a_published_tournament_announces_the_change_and_a_draft_edit_does_not()
+    {
+        var repo = Substitute.For<IRepository<Competition>>();
+        var events = Substitute.For<IIntegrationEvents>();
+        var tournament = Competition.Create("u", "الدوري", null, null, null, null, _clock.Now);
+        tournament.AddTeam(1, _clock.Now);
+        tournament.AddTeam(2, _clock.Now);
+        repo.FirstOrDefaultAsync(Arg.Any<ISpecification<Competition>>(), Arg.Any<CancellationToken>()).Returns(tournament);
+        _teams.ListAsync(Arg.Any<ISpecification<Team>>(), Arg.Any<CancellationToken>()).Returns([]);
+        var handler = new EditTournamentHandler(repo, _teams, events, _clock);
+
+        await handler.Handle(new EditTournamentCommand(1, tournament.Version, "الدوري 2", null, null, null, null), Ct);
+        events.DidNotReceiveWithAnyArgs().Publish(default!, default(TournamentPublication)!, default!);
+
+        tournament.Publish(_clock.Now);
+        await handler.Handle(new EditTournamentCommand(1, tournament.Version, "الدوري 3", null, null, null, null), Ct);
+        events.Received(1).Publish(TournamentEvents.TournamentChanged, Arg.Any<TournamentPublication>(), Arg.Any<string>());
+    }
+}

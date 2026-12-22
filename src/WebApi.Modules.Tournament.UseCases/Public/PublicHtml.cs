@@ -1,0 +1,166 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Results;
+
+namespace soft.square.net.WebApi.Modules.Tournament.UseCases.Public;
+
+/// <summary>
+/// The finished HTML of the public pages: every value HTML-encoded, no script, no <c>style</c> attribute, no event
+/// handlers, no links the module did not build. Names are wrapped in <c>&lt;bdi&gt;</c> so an Arabic name in an English page (or
+/// the other way round) keeps its own direction. Module.Site owns the CSS and the page <c>dir</c>.
+/// </summary>
+public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDto plan)
+{
+    private readonly bool _arabic = language.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
+    private readonly Dictionary<int, ParticipantNameDto> _teams = plan.Teams.ToDictionary(t => t.TeamId);
+
+    public bool Arabic => _arabic;
+
+    // ---- texts ---------------------------------------------------------------------------------------------------
+
+    private static readonly Dictionary<string, string> Ar = new()
+    {
+        ["teams"] = "الفرق", ["standings"] = "الترتيب", ["fixtures"] = "المباريات", ["bracket"] = "خروج المغلوب", ["table"] = "الجدول",
+        ["team"] = "الفريق", ["P"] = "لعب", ["W"] = "فاز", ["D"] = "تعادل", ["L"] = "خسر", ["GF"] = "له", ["GA"] = "عليه", ["GD"] = "الفارق", ["Pts"] = "نقاط",
+        ["group"] = "المجموعة {0}", ["round"] = "الجولة {0}", ["final"] = "النهائي", ["semi"] = "نصف النهائي", ["quarter"] = "ربع النهائي", ["roundof"] = "دور الـ{0}",
+        ["vs"] = "ضد", ["bye"] = "يتأهل مباشرة", ["winner"] = "الفائز من المواجهة {0}", ["groupplace"] = "المجموعة {0}، المركز {1}", ["pens"] = "ركلات الترجيح",
+        ["leg"] = "المباراة {0}", ["matches"] = "مباريات الفريق", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
+    };
+
+    private static readonly Dictionary<string, string> En = new()
+    {
+        ["teams"] = "Teams", ["standings"] = "Standings", ["fixtures"] = "Fixtures", ["bracket"] = "Knockout", ["table"] = "Table",
+        ["team"] = "Team", ["P"] = "P", ["W"] = "W", ["D"] = "D", ["L"] = "L", ["GF"] = "GF", ["GA"] = "GA", ["GD"] = "GD", ["Pts"] = "Pts",
+        ["group"] = "Group {0}", ["round"] = "Round {0}", ["final"] = "Final", ["semi"] = "Semi-finals", ["quarter"] = "Quarter-finals", ["roundof"] = "Round of {0}",
+        ["vs"] = "vs", ["bye"] = "Bye: goes through", ["winner"] = "Winner of tie {0}", ["groupplace"] = "Group {0}, place {1}", ["pens"] = "pens",
+        ["leg"] = "Leg {0}", ["matches"] = "Team matches", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
+    };
+
+    public string T(string key, params object[] args) => string.Format(CultureInfo.InvariantCulture, (_arabic ? Ar : En)[key], args.Select(a => (object)Num(a)).ToArray());
+
+    public string Num(object value)
+    {
+        var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
+        if (!arabicDigits) return text;
+        var sb = new StringBuilder(text.Length);
+        foreach (var c in text) sb.Append(c is >= '0' and <= '9' ? (char)('\u0660' + (c - '0')) : c);
+        return sb.ToString();
+    }
+
+    private static string E(string? value) => WebUtility.HtmlEncode(value ?? "");
+
+    /// <summary>The team's name in the page language (Arabic, or English when there is one).</summary>
+    public string TeamName(int teamId)
+    {
+        if (!_teams.TryGetValue(teamId, out var t)) return "?";
+        return _arabic || string.IsNullOrEmpty(t.NameEn) ? t.NameAr : t.NameEn;
+    }
+
+    private string Side(int? teamId, string? source)
+    {
+        if (teamId is int id) return $"<bdi>{E(TeamName(id))}</bdi>";
+        var parts = (source ?? "").Split(':');
+        return parts switch
+        {
+            ["winner", var tie] => E(T("winner", tie)),
+            ["group", var group, var place] => E(T("groupplace", group, place)),
+            _ => "?",
+        };
+    }
+
+    // ---- fragments -----------------------------------------------------------------------------------------------
+
+    public string TeamsList(IEnumerable<ParticipantNameDto> teams)
+    {
+        var sb = new StringBuilder($"<section class=\"tournament-teams\" data-section=\"teams\"><h2>{E(T("teams"))}</h2><ul>");
+        foreach (var t in teams) sb.Append($"<li data-team=\"{t.TeamId}\"><bdi>{E(_arabic || string.IsNullOrEmpty(t.NameEn) ? t.NameAr : t.NameEn)}</bdi></li>");
+        return sb.Append("</ul></section>").ToString();
+    }
+
+    public string Standings(IReadOnlyList<StandingsTableDto> tables)
+    {
+        var sb = new StringBuilder($"<section class=\"tournament-standings\" data-section=\"standings\"><h2>{E(T("standings"))}</h2>");
+        foreach (var table in tables)
+        {
+            var title = table.Group is null ? T("table") : T("group", table.Group);
+            sb.Append($"<table class=\"tournament-table\" data-group=\"{E(table.Group ?? "")}\"><caption>{E(title)}</caption><thead><tr><th scope=\"col\">#</th><th scope=\"col\">{E(T("team"))}</th>");
+            foreach (var h in new[] { "P", "W", "D", "L", "GF", "GA", "GD", "Pts" }) sb.Append($"<th scope=\"col\">{E(T(h))}</th>");
+            sb.Append("</tr></thead><tbody>");
+            foreach (var r in table.Rows)
+                sb.Append($"<tr data-team=\"{r.TeamId}\"><td>{Num(r.Rank)}</td><th scope=\"row\"><bdi>{E(TeamName(r.TeamId))}</bdi></th>" +
+                    $"<td>{Num(r.Played)}</td><td>{Num(r.Won)}</td><td>{Num(r.Drawn)}</td><td>{Num(r.Lost)}</td><td>{Num(r.GoalsFor)}</td><td>{Num(r.GoalsAgainst)}</td><td>{Num(r.GoalDifference)}</td><td><strong>{Num(r.Points)}</strong></td></tr>");
+            sb.Append("</tbody></table>");
+        }
+        return sb.Append("</section>").ToString();
+    }
+
+    public string Fixtures(IEnumerable<StageDto> stages)
+    {
+        var sb = new StringBuilder($"<section class=\"tournament-fixtures\" data-section=\"fixtures\"><h2>{E(T("fixtures"))}</h2>");
+        foreach (var stage in stages)
+        {
+            sb.Append($"<h3>{E(T(stage.Kind == "league" ? "stage-league" : "stage-groups"))}</h3>");
+            foreach (var group in stage.Matches.GroupBy(m => m.Group).OrderBy(g => g.Key))
+            {
+                if (group.Key is not null) sb.Append($"<h4>{E(T("group", group.Key))}</h4>");
+                foreach (var round in group.GroupBy(m => m.Round).OrderBy(r => r.Key))
+                {
+                    sb.Append($"<h5>{E(T("round", round.Key))}</h5><ol class=\"tournament-round\">");
+                    foreach (var m in round.OrderBy(m => m.Number)) sb.Append(MatchItem(stage, m));
+                    sb.Append("</ol>");
+                }
+            }
+        }
+        return sb.Append("</section>").ToString();
+    }
+
+    public string Bracket(StageDto stage)
+    {
+        var sb = new StringBuilder($"<section class=\"tournament-bracket\" data-section=\"bracket\"><h2>{E(T("bracket"))}</h2><div class=\"tournament-rounds\">");
+        foreach (var round in stage.Matches.GroupBy(m => m.Round).OrderBy(r => r.Key))
+        {
+            sb.Append($"<div class=\"tournament-round-column\" data-round=\"{round.Key}\"><h3>{E(RoundName(stage, round.Key))}</h3><ol class=\"tournament-round\">");
+            foreach (var m in round.OrderBy(m => m.Number)) sb.Append(MatchItem(stage, m));
+            sb.Append("</ol></div>");
+        }
+        return sb.Append("</div></section>").ToString();
+    }
+
+    public string Team(int teamId, StandingsTableDto? table, IEnumerable<StageDto> stages)
+    {
+        var sb = new StringBuilder($"<section class=\"tournament-team\" data-team=\"{teamId}\"><h2><bdi>{E(TeamName(teamId))}</bdi></h2>");
+        var row = table?.Rows.FirstOrDefault(r => r.TeamId == teamId);
+        if (row is not null)
+            sb.Append($"<p class=\"tournament-team-place\">{E(T("place"))}: {Num(row.Rank)} · {E(T("Pts"))}: {Num(row.Points)} · {E(T("P"))}: {Num(row.Played)} · {E(T("GD"))}: {Num(row.GoalDifference)}</p>");
+        sb.Append($"<h3>{E(T("matches"))}</h3><ol class=\"tournament-round\">");
+        foreach (var stage in stages)
+            foreach (var m in stage.Matches.Where(m => m.HomeTeamId == teamId || m.AwayTeamId == teamId).OrderBy(m => m.Number))
+                sb.Append(MatchItem(stage, m));
+        return sb.Append("</ol></section>").ToString();
+    }
+
+    private string MatchItem(StageDto stage, MatchDto m)
+    {
+        var sb = new StringBuilder($"<li class=\"tournament-match\" data-match=\"{m.Number}\"><span class=\"match-home\">{Side(m.HomeTeamId, m.HomeSource)}</span> ");
+        if (m.IsBye) return sb.Append($"<span class=\"match-bye\">{E(T("bye"))}</span></li>").ToString();
+        if (m.HomeScore is int h && m.AwayScore is int a)
+        {
+            sb.Append($"<span class=\"match-score\"><bdi>{Num(h)} - {Num(a)}</bdi></span>");
+            if (m.HomePenalties is int hp && m.AwayPenalties is int ap) sb.Append($" <span class=\"match-pens\">(<bdi>{Num(hp)} - {Num(ap)}</bdi> {E(T("pens"))})</span>");
+        }
+        else sb.Append($"<span class=\"match-vs\">{E(T("vs"))}</span>");
+        sb.Append($" <span class=\"match-away\">{Side(m.AwayTeamId, m.AwaySource)}</span>");
+        if (stage.Legs == 2 && !(stage.Kind == "knockout" && m.Round == stage.Rounds)) sb.Append($" <span class=\"match-leg\">({E(T("leg", m.Leg))})</span>");
+        return sb.Append("</li>").ToString();
+    }
+
+    public string RoundName(StageDto stage, int round) => (stage.Rounds - round) switch
+    {
+        0 => T("final"),
+        1 => T("semi"),
+        2 => T("quarter"),
+        var back => T("roundof", 1 << (back + 1)),
+    };
+}

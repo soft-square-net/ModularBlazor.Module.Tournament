@@ -31,3 +31,10 @@ public sealed class CompetitionsWithTeamSpec : Specification<Competition>
 {
     public CompetitionsWithTeamSpec(int teamId) => Query.Where(t => t.Teams.Any(x => x.TeamId == teamId)).AsNoTracking();
 }
+
+/// <summary>One page of published tournaments, newest first (what the public sees), untracked.</summary>
+public sealed class PublishedCompetitionsPageSpec : Specification<Competition>
+{
+    public PublishedCompetitionsPageSpec(int page, int pageSize) =>
+        Query.Where(t => t.Published).OrderByDescending(t => t.Id).Skip((page - 1) * pageSize).Take(pageSize).Include(t => t.Teams).AsNoTracking();
+}
