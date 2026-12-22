@@ -5,7 +5,7 @@ Tournaments of any sport, football (soccer) first: a runtime module of the
 [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture) layers, generated from the
 `platform-module-ca` template. Arabic and English, right-to-left and left-to-right, everywhere.
 
-> **Status: phase T4 (publishing and the public API).** Teams and tournaments (T1), fixtures (T2), results, tables and
+> **Status: phase T5 (public site pages, in Module.Site).** Teams and tournaments (T1), fixtures (T2), results, tables and
 > knockout advancement (T3), and now an anonymous public API returning finished HTML fragments. Site pages, widgets, SEO
 > and match reports come in T5 to T7. Design:
 > `tournament-module-design.md` in the shared workspace.
@@ -125,7 +125,11 @@ its fixtures and every result.
 
 The HTML follows the Widgets convention: every value HTML-encoded, no script, no `style`, no event handlers, no links; names
 inside `<bdi>` so Arabic and English names keep their direction in either page; semantic `<table>` with `scope`;
-classes `tournament-*` for Module.Site to style. The drawn bracket (SVG) comes with the Site pages in T5.
+classes `tournament-*` for Module.Site to style. The bracket is rounds as columns (a flex row), not SVG: Site drops `<svg>` from fragments, and columns mirror by themselves in right-to-left.
+
+### On the public site (T5)
+
+Module.Site shows the pages `/{lang}/tournaments`, `/{lang}/tournaments/{id}` and `.../teams/{teamId}` from these routes: set `Site:Tournaments:Enabled=true` (see Site's README). Site PR: soft-square-net/ModularBlazor.Module.Site#37.
 
 Events for caches and other modules: `tournament.tournament-published.v1`, `...-unpublished.v1`, `...-changed.v1` (a
 published tournament's details changed), `tournament.result-recorded.v1` and `...-cleared.v1`.
