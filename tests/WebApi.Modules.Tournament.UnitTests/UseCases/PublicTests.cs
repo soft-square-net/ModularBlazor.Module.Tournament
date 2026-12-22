@@ -358,4 +358,49 @@ public class PublicTests
 
         after.Stamp.ShouldNotBe(before.Stamp);
     }
+    private GetPublicReportMatchHandler ReportMatch => new(_tournaments, _stages, _teams);
+
+    private void LinkReport(string id, bool played = true)
+    {
+        Stage? stage = null;
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages =>
+        {
+            stage = stages[0];
+            var first = stage.Matches.First();
+            first.SetReport(id);
+            if (played) first.RecordResult(2, 1, null, null, _clock.Now);
+        });
+        _stages.FirstOrDefaultAsync(Arg.Any<ISpecification<Stage>>(), Arg.Any<CancellationToken>()).Returns(stage);
+    }
+
+    [Fact]
+    public async Task A_linked_report_gives_its_match_with_both_teams_the_score_and_the_tournament_in_the_asked_language()
+    {
+        LinkReport("abc_1-X");
+
+        var ar = (await ReportMatch.Handle(new GetPublicReportMatchQuery("abc_1-X", "ar"), Ct)).Value;
+        var en = (await ReportMatch.Handle(new GetPublicReportMatchQuery(" abc_1-X ", "en"), Ct)).Value;
+
+        ar.TournamentName.ShouldBe("الدوري");
+        ar.Home.ShouldStartWith("فريق");
+        en.TournamentName.ShouldBe("League");
+        en.Home.ShouldStartWith("Team");
+        (en.HomeScore, en.AwayScore).ShouldBe((2, 1));
+    }
+
+    [Fact]
+    public async Task A_report_nobody_links_a_draft_tournament_and_a_bad_id_are_all_not_found()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+        _stages.FirstOrDefaultAsync(Arg.Any<ISpecification<Stage>>(), Arg.Any<CancellationToken>()).Returns((Stage?)null);
+        (await ReportMatch.Handle(new GetPublicReportMatchQuery("nobody", "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+
+        LinkReport("abc");
+        Setup(published: false, new FixtureOptions(FixtureFormats.League));
+        (await ReportMatch.Handle(new GetPublicReportMatchQuery("abc", "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+
+        (await ReportMatch.Handle(new GetPublicReportMatchQuery("", "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await ReportMatch.Handle(new GetPublicReportMatchQuery(new string('a', 65), "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await ReportMatch.Handle(new GetPublicReportMatchQuery("abc", "x\"><"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
 }

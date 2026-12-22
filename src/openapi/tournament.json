@@ -1130,6 +1130,44 @@
         }
       }
     },
+    "/api/tournament/public/reports/{reportId}/match": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The match a report (a Content post's public id) is linked to, with its tournament.",
+        "operationId": "Tournament_PublicReportMatch",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReportMatch"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/public/tournaments/{id}/teams/{teamId}": {
       "get": {
         "tags": [
@@ -1642,6 +1680,59 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "PublicReportMatch": {
+        "required": [
+          "tournamentId",
+          "tournamentName",
+          "matchId",
+          "home",
+          "away",
+          "homeScore",
+          "awayScore",
+          "kickoffAt"
+        ],
+        "type": "object",
+        "properties": {
+          "tournamentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tournamentName": {
+            "type": "string"
+          },
+          "matchId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "home": {
+            "type": "string"
+          },
+          "away": {
+            "type": "string"
+          },
+          "homeScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "awayScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "kickoffAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
