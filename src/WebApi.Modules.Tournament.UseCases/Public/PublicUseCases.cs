@@ -1,0 +1,107 @@
+using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Results;
+
+namespace soft.square.net.WebApi.Modules.Tournament.UseCases.Public;
+
+/// <summary>A published tournament in the public list.</summary>
+public sealed record PublicTournamentDto(int Id, string Name, string Sport, DateOnly? StartsOn, DateOnly? EndsOn, int TeamCount, int Version);
+
+/// <summary>
+/// A public tournament page: <see cref="Sections"/> holds the finished HTML fragments by name
+/// (<c>teams</c>, <c>standings</c>, <c>fixtures</c>, <c>bracket</c>; only those with something to show).
+/// <see cref="Stamp"/> grows with every change to the tournament, its fixtures or any result, so a cache can key on it.
+/// </summary>
+public sealed record PublicTournamentPage(int Id, string Name, string Sport, DateOnly? StartsOn, DateOnly? EndsOn, int Stamp, IReadOnlyDictionary<string, string> Sections);
+
+/// <summary>A public team page within a tournament.</summary>
+public sealed record PublicTeamPage(int TournamentId, int TeamId, string Name, int Stamp, string Html);
+
+internal static class PublicSupport
+{
+    public static bool IsArabic(string? language) => language is null || language.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
+
+    public static string Name(Competition t, string? language) => IsArabic(language) || string.IsNullOrEmpty(t.NameEn) ? t.NameAr : t.NameEn;
+
+    public static Result<string> CheckLanguage(string? language) =>
+        language is { Length: >= 2 and <= 12 } && language.All(c => char.IsLetter(c) || c == '-')
+            ? Result<string>.Success(language)
+            : Result<string>.Invalid(new ValidationError("lang", "lang is a language code such as ar or en-GB."));
+
+    /// <summary>A number that grows with every change visible to the public.</summary>
+    public static int Stamp(Competition t, IEnumerable<Stage> stages) => t.Version + stages.Sum(s => 1 + s.Matches.Sum(m => m.Version));
+}
+
+/// <summary>The published tournaments, newest first. Drafts are never listed.</summary>
+public sealed record ListPublicTournamentsQuery(string? Language, int Page = 1, int PageSize = 20) : IQuery<Result<ResultPage<PublicTournamentDto>>>;
+
+public sealed class ListPublicTournamentsHandler(IReadRepository<Competition> tournaments, IOptions<TournamentOptions> options)
+    : IQueryHandler<ListPublicTournamentsQuery, Result<ResultPage<PublicTournamentDto>>>
+{
+    public async ValueTask<Result<ResultPage<PublicTournamentDto>>> Handle(ListPublicTournamentsQuery q, CancellationToken ct)
+    {
+        var language = PublicSupport.CheckLanguage(q.Language);
+        if (!language.IsSuccess) return Result<ResultPage<PublicTournamentDto>>.Invalid(language.ValidationErrors);
+        var paging = Checks.Page(q.Page, q.PageSize, options.Value.MaxPageSize);
+        if (!paging.IsSuccess) return paging.As<ResultPage<PublicTournamentDto>>();
+        var spec = new PublishedCompetitionsPageSpec(q.Page, q.PageSize);
+        var items = await tournaments.ListAsync(spec, ct);
+        var total = await tournaments.CountAsync(spec, ct);
+        return new ResultPage<PublicTournamentDto>([.. items.Select(t => new PublicTournamentDto(t.Id, PublicSupport.Name(t, q.Language), t.Sport, t.StartsOn, t.EndsOn, t.Teams.Count, t.Version))], q.Page, q.PageSize, total);
+    }
+}
+
+/// <summary>One published tournament as finished HTML fragments. A draft answers exactly like a tournament that does not exist.</summary>
+public sealed record GetPublicTournamentQuery(int Id, string? Language, bool ArabicDigits = false) : IQuery<Result<PublicTournamentPage>>;
+
+public sealed class GetPublicTournamentHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams)
+    : IQueryHandler<GetPublicTournamentQuery, Result<PublicTournamentPage>>
+{
+    public async ValueTask<Result<PublicTournamentPage>> Handle(GetPublicTournamentQuery q, CancellationToken ct)
+    {
+        var language = PublicSupport.CheckLanguage(q.Language);
+        if (!language.IsSuccess) return Result<PublicTournamentPage>.Invalid(language.ValidationErrors);
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(q.Id), ct);
+        if (tournament is null || !tournament.Published) return Result<PublicTournamentPage>.NotFound(Checks.NotFound("Tournament", q.Id));
+
+        var saved = await stages.ListAsync(new StagesReadSpec(q.Id), ct);
+        var names = await FixturePlans.Names(teams, tournament, ct);
+        var plan = new FixturePlanDto(q.Id, saved.Count > 0, [.. saved.Select(FixturePlans.ToDto)], names);
+        var html = new PublicHtml(q.Language!, q.ArabicDigits, plan);
+
+        var sections = new Dictionary<string, string> { ["teams"] = html.TeamsList(names) };
+        var tables = StandingsBuilder.Build(tournament, saved);
+        if (tables.Count > 0) sections["standings"] = html.Standings(tables);
+        var rounds = plan.Stages.Where(s => s.Kind != "knockout").ToList();
+        if (rounds.Count > 0) sections["fixtures"] = html.Fixtures(rounds);
+        if (plan.Stages.FirstOrDefault(s => s.Kind == "knockout") is { } knockout) sections["bracket"] = html.Bracket(knockout);
+
+        return new PublicTournamentPage(tournament.Id, PublicSupport.Name(tournament, q.Language), tournament.Sport, tournament.StartsOn, tournament.EndsOn, PublicSupport.Stamp(tournament, saved), sections);
+    }
+}
+
+/// <summary>One team's page in a published tournament: its place and its matches.</summary>
+public sealed record GetPublicTeamQuery(int TournamentId, int TeamId, string? Language, bool ArabicDigits = false) : IQuery<Result<PublicTeamPage>>;
+
+public sealed class GetPublicTeamHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams)
+    : IQueryHandler<GetPublicTeamQuery, Result<PublicTeamPage>>
+{
+    public async ValueTask<Result<PublicTeamPage>> Handle(GetPublicTeamQuery q, CancellationToken ct)
+    {
+        var language = PublicSupport.CheckLanguage(q.Language);
+        if (!language.IsSuccess) return Result<PublicTeamPage>.Invalid(language.ValidationErrors);
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(q.TournamentId), ct);
+        if (tournament is null || !tournament.Published || tournament.Teams.All(t => t.TeamId != q.TeamId))
+            return Result<PublicTeamPage>.NotFound(Checks.NotFound("Team", q.TeamId));
+
+        var saved = await stages.ListAsync(new StagesReadSpec(q.TournamentId), ct);
+        var names = await FixturePlans.Names(teams, tournament, ct);
+        var plan = new FixturePlanDto(q.TournamentId, saved.Count > 0, [.. saved.Select(FixturePlans.ToDto)], names);
+        var html = new PublicHtml(q.Language!, q.ArabicDigits, plan);
+        var table = StandingsBuilder.Build(tournament, saved).FirstOrDefault(t => t.Rows.Any(r => r.TeamId == q.TeamId));
+        return new PublicTeamPage(q.TournamentId, q.TeamId, html.TeamName(q.TeamId), PublicSupport.Stamp(tournament, saved), html.Team(q.TeamId, table, plan.Stages));
+    }
+}

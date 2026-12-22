@@ -5,8 +5,9 @@ Tournaments of any sport, football (soccer) first: a runtime module of the
 [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture) layers, generated from the
 `platform-module-ca` template. Arabic and English, right-to-left and left-to-right, everywhere.
 
-> **Status: phase T3 (results and standings).** Teams and tournaments (T1), fixtures (T2), and now results, tables with
-> tie-breaks and knockout advancement. The public site, widgets and match reports come in T4 to T7. Design:
+> **Status: phase T4 (publishing and the public API).** Teams and tournaments (T1), fixtures (T2), results, tables and
+> knockout advancement (T3), and now an anonymous public API returning finished HTML fragments. Site pages, widgets, SEO
+> and match reports come in T5 to T7. Design:
 > `tournament-module-design.md` in the shared workspace.
 
 ## Layout
@@ -107,6 +108,27 @@ second. Entering results needs `tournament.score`; each match has its own `versi
 | `PUT /tournaments/{id}/matches/{matchId}/result` `{ version, homeScore, awayScore, homePenalties, awayPenalties }` | `tournament.score` | records or corrects; returns the updated fixtures |
 | `DELETE /tournaments/{id}/matches/{matchId}/result?version=` | `tournament.score` | takes it back; returns the updated fixtures |
 | `GET /tournaments/{id}/standings` | `tournament.read` | one table for a league, one per group; knockout stages have none |
+
+## Publishing and the public API (T4)
+
+A tournament is public only while it is published (a draft by default; publishing needs 2 teams). The anonymous API under
+`/api/tournament/public` (tenant from the host or `X-Tenant`) answers only for published tournaments: a draft or unknown id
+is the same 404 problem, so nothing leaks. `lang` is required (`ar`, `en-GB`, ...); `digits=arabic` shows Arabic-Indic digits.
+Answers are `Cache-Control: no-store`; Module.Site caches by the `stamp`, which grows with every change to the tournament,
+its fixtures and every result.
+
+| Route | What it returns |
+|---|---|
+| `GET /public/tournaments?lang=&page=&pageSize=` | the published tournaments, newest first: id, name in the language, sport, dates, team count |
+| `GET /public/tournaments/{id}?lang=&digits=` | `{ name, sport, startsOn, endsOn, stamp, sections }` with `sections` = finished HTML by name: `teams`, `standings` (a table per group), `fixtures` (league and group rounds), `bracket` (the knockout rounds); only sections with something to show |
+| `GET /public/tournaments/{id}/teams/{teamId}?lang=&digits=` | one team's place in its table and its matches, as HTML |
+
+The HTML follows the Widgets convention: every value HTML-encoded, no script, no `style`, no event handlers, no links; names
+inside `<bdi>` so Arabic and English names keep their direction in either page; semantic `<table>` with `scope`;
+classes `tournament-*` for Module.Site to style. The drawn bracket (SVG) comes with the Site pages in T5.
+
+Events for caches and other modules: `tournament.tournament-published.v1`, `...-unpublished.v1`, `...-changed.v1` (a
+published tournament's details changed), `tournament.result-recorded.v1` and `...-cleared.v1`.
 
 In the Blazor client the **Results** button on a tournament opens `/tournament/results/{id}`: the tables, then every match
 with its score fields (and penalties in a knockout).

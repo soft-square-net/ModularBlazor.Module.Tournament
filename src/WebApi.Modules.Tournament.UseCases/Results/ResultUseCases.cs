@@ -108,11 +108,20 @@ public sealed class GetStandingsHandler(IReadRepository<Competition> tournaments
     {
         var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(q.TournamentId), ct);
         if (tournament is null) return Result<StandingsDto>.NotFound(Checks.NotFound("Tournament", q.TournamentId));
+        var tables = StandingsBuilder.Build(tournament, await stages.ListAsync(new StagesReadSpec(q.TournamentId), ct));
+        return new StandingsDto(tournament.Id, tournament.Sport, tables, await FixturePlans.Names(teams, tournament, ct));
+    }
+}
+
+/// <summary>Builds the tables of a tournament from its stages (league: one table; group stage: one per group).</summary>
+public static class StandingsBuilder
+{
+    public static List<StandingsTableDto> Build(Competition tournament, IEnumerable<Stage> stages)
+    {
         var sport = SportProfile.Get(tournament.Sport);
         var seeds = FixturePlans.Seeds(tournament);
-
         var tables = new List<StandingsTableDto>();
-        foreach (var stage in await stages.ListAsync(new StagesReadSpec(q.TournamentId), ct))
+        foreach (var stage in stages)
         {
             if (stage.IsKnockout) continue;
             foreach (var group in stage.Matches.GroupBy(m => m.Group).OrderBy(g => g.Key))
@@ -124,6 +133,6 @@ public sealed class GetStandingsHandler(IReadRepository<Competition> tournaments
                 tables.Add(new StandingsTableDto(stage.Order, stage.Kind, group.Key, [.. rows]));
             }
         }
-        return new StandingsDto(tournament.Id, tournament.Sport, tables, await FixturePlans.Names(teams, tournament, ct));
+        return tables;
     }
 }

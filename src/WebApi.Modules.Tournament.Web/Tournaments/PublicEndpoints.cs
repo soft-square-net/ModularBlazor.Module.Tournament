@@ -1,0 +1,36 @@
+using soft.square.net.WebApi.Modules.Tournament.UseCases;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Public;
+
+namespace soft.square.net.WebApi.Modules.Tournament.Web.Tournaments;
+
+/// <summary>
+/// The anonymous public API, under /public (tenant from the host or <c>X-Tenant</c>): only published tournaments, as finished
+/// HTML fragments in the asked language. A draft or unknown tournament is a 404 problem. Answers are <c>no-store</c>: Module.Site
+/// caches by the <c>stamp</c> in each answer, which grows with every change and every result. Arabic-Indic digits: <c>digits=arabic</c>.
+/// </summary>
+public static class PublicEndpoints
+{
+    public static void Map(IEndpointRouteBuilder pub)
+    {
+        pub.MapGet("/tournaments", async (HttpContext http, ISender sender, CancellationToken ct, string? lang = null, int page = 1, int pageSize = 20) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await sender.Send(new ListPublicTournamentsQuery(lang, page, pageSize), ct)).ToOkResult();
+            })
+            .AllowAnonymous().WithName("Tournament_PublicList").WithSummary("The published tournaments, newest first.");
+
+        pub.MapGet("/tournaments/{id:int}", async (HttpContext http, int id, ISender sender, CancellationToken ct, string? lang = null, string? digits = null) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await sender.Send(new GetPublicTournamentQuery(id, lang, string.Equals(digits, "arabic", StringComparison.OrdinalIgnoreCase)), ct)).ToOkResult();
+            })
+            .AllowAnonymous().WithName("Tournament_PublicGet").WithSummary("A published tournament: teams, standings, fixtures and bracket as HTML fragments.");
+
+        pub.MapGet("/tournaments/{id:int}/teams/{teamId:int}", async (HttpContext http, int id, int teamId, ISender sender, CancellationToken ct, string? lang = null, string? digits = null) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await sender.Send(new GetPublicTeamQuery(id, teamId, lang, string.Equals(digits, "arabic", StringComparison.OrdinalIgnoreCase)), ct)).ToOkResult();
+            })
+            .AllowAnonymous().WithName("Tournament_PublicTeam").WithSummary("One team's page in a published tournament.");
+    }
+}

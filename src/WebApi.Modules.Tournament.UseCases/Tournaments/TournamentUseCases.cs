@@ -47,7 +47,7 @@ public sealed class CreateTournamentHandler(IRepository<Competition> tournaments
 public sealed record EditTournamentCommand(int Id, int Version, string NameAr, string? NameEn, string? Sport, DateOnly? StartsOn, DateOnly? EndsOn)
     : ICommand<Result<TournamentDto>>;
 
-public sealed class EditTournamentHandler(IRepository<Competition> tournaments, IReadRepository<Team> teams, TimeProvider clock)
+public sealed class EditTournamentHandler(IRepository<Competition> tournaments, IReadRepository<Team> teams, IIntegrationEvents events, TimeProvider clock)
     : ICommandHandler<EditTournamentCommand, Result<TournamentDto>>
 {
     public async ValueTask<Result<TournamentDto>> Handle(EditTournamentCommand c, CancellationToken ct)
@@ -56,6 +56,9 @@ public sealed class EditTournamentHandler(IRepository<Competition> tournaments, 
         if (tournament is null) return Result<TournamentDto>.NotFound(Checks.NotFound("Tournament", c.Id));
         if (tournament.Version != c.Version) return Result<TournamentDto>.Conflict(Checks.Stale("Tournament", c.Id, tournament.Version, c.Version));
         tournament.Edit(c.NameAr, c.NameEn, c.Sport, c.StartsOn, c.EndsOn, clock.GetUtcNow());
+        if (tournament.Published)
+            events.Publish(TournamentEvents.TournamentChanged, new TournamentPublication(tournament.Id, tournament.Version, tournament.NameAr, tournament.NameEn, tournament.Sport),
+                TournamentEvents.TournamentSubject(tournament.Id));
         await tournaments.UpdateAsync(tournament, ct);
         return TournamentDto.From(tournament, await Participants.Load(teams, tournament, ct));
     }

@@ -17,5 +17,6 @@ public sealed class TournamentRoutes : ICarterModule
         Tournaments.TournamentEndpoints.Map(tournaments);
         Tournaments.FixtureEndpoints.Map(tournaments);
         Tournaments.ResultEndpoints.Map(tournaments);
+        Tournaments.PublicEndpoints.Map(app.MapGroup("/public").WithTags("Public").AddEndpointFilter<TournamentProblemsFilter>());
     }
 }
