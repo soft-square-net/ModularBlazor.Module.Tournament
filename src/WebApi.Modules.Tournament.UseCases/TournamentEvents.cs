@@ -20,6 +20,12 @@ public static class TournamentEvents
     /// <summary>Published when a public tournament is taken down.</summary>
     public const string TournamentUnpublished = "tournament.tournament-unpublished.v1";
 
+    /// <summary>Published when a match result is recorded or corrected, in the same save.</summary>
+    public const string ResultRecorded = "tournament.result-recorded.v1";
+
+    /// <summary>Published when a match result is taken back.</summary>
+    public const string ResultCleared = "tournament.result-cleared.v1";
+
     /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>): none yet.</summary>
     public static IReadOnlyList<string> Subscriptions { get; } = [];
 

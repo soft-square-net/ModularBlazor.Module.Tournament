@@ -1,0 +1,129 @@
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Modules.Tournament.Core;
+using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.Standings;
+using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Fixtures;
+
+namespace soft.square.net.WebApi.Modules.Tournament.UseCases.Results;
+
+/// <summary>One line of a table.</summary>
+public sealed record StandingRowDto(int Rank, int TeamId, int Played, int Won, int Drawn, int Lost, int GoalsFor, int GoalsAgainst, int GoalDifference, int Points);
+
+/// <summary>One table: a league, or one group of a group stage.</summary>
+public sealed record StandingsTableDto(int StageOrder, string Kind, string? Group, IReadOnlyList<StandingRowDto> Rows);
+
+/// <summary>All tables of a tournament with the teams' names.</summary>
+public sealed record StandingsDto(int TournamentId, string Sport, IReadOnlyList<StandingsTableDto> Tables, IReadOnlyList<ParticipantNameDto> Teams);
+
+/// <summary>The data of <see cref="TournamentEvents.ResultRecorded"/> and <see cref="TournamentEvents.ResultCleared"/>.</summary>
+public sealed record MatchResultEvent(int TournamentId, int MatchId, int Number, int? HomeTeamId, int? AwayTeamId, int? HomeScore, int? AwayScore, int? HomePenalties, int? AwayPenalties);
+
+internal static class ResultSupport
+{
+    public static (Stage Stage, Match Match)? Find(IReadOnlyList<Stage> stages, int matchId)
+    {
+        foreach (var stage in stages)
+            if (stage.Matches.FirstOrDefault(m => m.Id == matchId) is { } match) return (stage, match);
+        return null;
+    }
+
+    /// <summary>Updates the sides of the matches that depend on results; false (with a message) when that would move a team out of a match already played.</summary>
+    public static string? ApplyAdvancement(IReadOnlyList<Stage> stages, SportProfile sport)
+    {
+        var resolved = Advancement.Resolve(stages, sport);
+        foreach (var (match, (home, away)) in resolved)
+            if ((match.HomeTeamId != home || match.AwayTeamId != away) && match.HasResult)
+                return $"Match {match.Number} was already played; clear its result first.";
+        foreach (var (match, (home, away)) in resolved) match.SetTeams(home, away);
+        return null;
+    }
+}
+
+/// <summary>Records or corrects a match result. <paramref name="Version"/> is the match version the caller read.</summary>
+public sealed record RecordResultCommand(int TournamentId, int MatchId, int Version, int HomeScore, int AwayScore, int? HomePenalties, int? AwayPenalties)
+    : ICommand<Result<FixturePlanDto>>;
+
+public sealed class RecordResultHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Team> teams, IIntegrationEvents events, TimeProvider clock)
+    : ICommandHandler<RecordResultCommand, Result<FixturePlanDto>>
+{
+    public async ValueTask<Result<FixturePlanDto>> Handle(RecordResultCommand c, CancellationToken ct)
+    {
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(c.TournamentId), ct);
+        if (tournament is null) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Tournament", c.TournamentId));
+        var all = await stages.ListAsync(new StagesOfSpec(c.TournamentId), ct);
+        if (ResultSupport.Find(all, c.MatchId) is not var (stage, match)) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Match", c.MatchId));
+        if (match.Version != c.Version) return Result<FixturePlanDto>.Conflict(Checks.Stale("Match", c.MatchId, match.Version, c.Version));
+
+        var sport = SportProfile.Get(tournament.Sport);
+        if (ResultRules.Validate(stage, match, sport, c.HomeScore, c.AwayScore, c.HomePenalties, c.AwayPenalties) is { } error)
+            return Result<FixturePlanDto>.Invalid(new ValidationError(nameof(c.HomeScore), error));
+
+        match.RecordResult(c.HomeScore, c.AwayScore, c.HomePenalties, c.AwayPenalties, clock.GetUtcNow());
+        if (ResultSupport.ApplyAdvancement(all, sport) is { } conflict) return Result<FixturePlanDto>.Conflict(conflict);
+
+        events.Publish(TournamentEvents.ResultRecorded,
+            new MatchResultEvent(c.TournamentId, match.Id, match.Number, match.HomeTeamId, match.AwayTeamId, match.HomeScore, match.AwayScore, match.HomePenalties, match.AwayPenalties),
+            TournamentEvents.TournamentSubject(c.TournamentId));
+        await stages.UpdateAsync(stage, ct);
+        return new FixturePlanDto(c.TournamentId, true, [.. all.Select(FixturePlans.ToDto)], await FixturePlans.Names(teams, tournament, ct));
+    }
+}
+
+/// <summary>Takes a result back (the match is unplayed again).</summary>
+public sealed record ClearResultCommand(int TournamentId, int MatchId, int Version) : ICommand<Result<FixturePlanDto>>;
+
+public sealed class ClearResultHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Team> teams, IIntegrationEvents events)
+    : ICommandHandler<ClearResultCommand, Result<FixturePlanDto>>
+{
+    public async ValueTask<Result<FixturePlanDto>> Handle(ClearResultCommand c, CancellationToken ct)
+    {
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(c.TournamentId), ct);
+        if (tournament is null) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Tournament", c.TournamentId));
+        var all = await stages.ListAsync(new StagesOfSpec(c.TournamentId), ct);
+        if (ResultSupport.Find(all, c.MatchId) is not var (stage, match)) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Match", c.MatchId));
+        if (match.Version != c.Version) return Result<FixturePlanDto>.Conflict(Checks.Stale("Match", c.MatchId, match.Version, c.Version));
+        if (!match.HasResult) return Result<FixturePlanDto>.Conflict("The match has no result.");
+
+        match.ClearResult();
+        if (ResultSupport.ApplyAdvancement(all, SportProfile.Get(tournament.Sport)) is { } conflict) return Result<FixturePlanDto>.Conflict(conflict);
+
+        events.Publish(TournamentEvents.ResultCleared,
+            new MatchResultEvent(c.TournamentId, match.Id, match.Number, match.HomeTeamId, match.AwayTeamId, null, null, null, null),
+            TournamentEvents.TournamentSubject(c.TournamentId));
+        await stages.UpdateAsync(stage, ct);
+        return new FixturePlanDto(c.TournamentId, true, [.. all.Select(FixturePlans.ToDto)], await FixturePlans.Names(teams, tournament, ct));
+    }
+}
+
+/// <summary>The tables of a tournament: one for a league, one per group for a group stage. Knockout stages have none.</summary>
+public sealed record GetStandingsQuery(int TournamentId) : IQuery<Result<StandingsDto>>;
+
+public sealed class GetStandingsHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams)
+    : IQueryHandler<GetStandingsQuery, Result<StandingsDto>>
+{
+    public async ValueTask<Result<StandingsDto>> Handle(GetStandingsQuery q, CancellationToken ct)
+    {
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(q.TournamentId), ct);
+        if (tournament is null) return Result<StandingsDto>.NotFound(Checks.NotFound("Tournament", q.TournamentId));
+        var sport = SportProfile.Get(tournament.Sport);
+        var seeds = FixturePlans.Seeds(tournament);
+
+        var tables = new List<StandingsTableDto>();
+        foreach (var stage in await stages.ListAsync(new StagesReadSpec(q.TournamentId), ct))
+        {
+            if (stage.IsKnockout) continue;
+            foreach (var group in stage.Matches.GroupBy(m => m.Group).OrderBy(g => g.Key))
+            {
+                var members = group.SelectMany(m => new[] { m.HomeTeamId!.Value, m.AwayTeamId!.Value }).Distinct().OrderBy(t => seeds.IndexOf(t)).ToList();
+                var played = group.Where(m => m.HasResult).Select(m => new PlayedMatch(m.HomeTeamId!.Value, m.AwayTeamId!.Value, m.HomeScore!.Value, m.AwayScore!.Value));
+                var rows = StandingsCalculator.Compute(members, played, sport)
+                    .Select(r => new StandingRowDto(r.Rank, r.TeamId, r.Played, r.Won, r.Drawn, r.Lost, r.GoalsFor, r.GoalsAgainst, r.GoalDifference, r.Points));
+                tables.Add(new StandingsTableDto(stage.Order, stage.Kind, group.Key, [.. rows]));
+            }
+        }
+        return new StandingsDto(tournament.Id, tournament.Sport, tables, await FixturePlans.Names(teams, tournament, ct));
+    }
+}

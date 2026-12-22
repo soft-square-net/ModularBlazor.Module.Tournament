@@ -5,9 +5,8 @@ Tournaments of any sport, football (soccer) first: a runtime module of the
 [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture) layers, generated from the
 `platform-module-ca` template. Arabic and English, right-to-left and left-to-right, everywhere.
 
-> **Status: phase T2 (fixture generation).** Teams and tournaments (T1), and now fixtures: league, knockout and
-> groups-then-knockout, planned by pure generators, previewed and saved as a draft. Results, standings, the public
-> site and widgets come in T3 to T7. Design:
+> **Status: phase T3 (results and standings).** Teams and tournaments (T1), fixtures (T2), and now results, tables with
+> tie-breaks and knockout advancement. The public site, widgets and match reports come in T4 to T7. Design:
 > `tournament-module-design.md` in the shared workspace.
 
 ## Layout
@@ -86,6 +85,31 @@ participants can't change. Results, and the teams that fill the `winner:`/`group
 | `POST /tournaments/{id}/fixtures/preview` `{ format, legs, groupCount, advancing, shuffleSeed }` | `tournament.read` | plans without saving |
 | `PUT /tournaments/{id}/fixtures` `{ version, request }` | `tournament.manage` | plans and saves as the draft; 409 if stale or published |
 | `DELETE /tournaments/{id}/fixtures?version=` | `tournament.manage` | clears the plan |
+
+## Results and standings (T3)
+
+A result is the score of each side (goals, points or sets, from the sport profile) and, for a level knockout tie, the
+penalty shoot-out. `ResultRules` checks it: no draw in a sport without draws, a level single-leg knockout match (or a level
+aggregate after the second leg) needs penalties where the sport has them, penalties nowhere else, the first leg before the
+second. Entering results needs `tournament.score`; each match has its own `version`, so two scorers can't overwrite each other.
+
+- **Tables** (`StandingsCalculator`): the sport's win/draw/loss points. Teams level on points are ordered by their matches
+  against each other (points, goal difference, goals), then overall goal difference, goals scored, and last the seed.
+- **Advancement** (`Advancement`): after each result the sides of `winner:<tie>` and `group:<name>:<place>` matches are
+  filled in from the results (a group once all its matches are played; a tie by score, aggregate, then penalties; a bye
+  goes through). Clearing or correcting a result empties or moves them again, unless a match that depends on it was already
+  played (409: clear that one first).
+- Saving fixtures again is refused while any result exists. Each result sends `tournament.result-recorded.v1` (or
+  `...-cleared.v1`) in the same save.
+
+| Route | Permission | What it does |
+|---|---|---|
+| `PUT /tournaments/{id}/matches/{matchId}/result` `{ version, homeScore, awayScore, homePenalties, awayPenalties }` | `tournament.score` | records or corrects; returns the updated fixtures |
+| `DELETE /tournaments/{id}/matches/{matchId}/result?version=` | `tournament.score` | takes it back; returns the updated fixtures |
+| `GET /tournaments/{id}/standings` | `tournament.read` | one table for a league, one per group; knockout stages have none |
+
+In the Blazor client the **Results** button on a tournament opens `/tournament/results/{id}`: the tables, then every match
+with its score fields (and penalties in a knockout).
 
 In the Blazor client the **Fixtures** button on a tournament opens `/tournament/fixtures/{id}`: pick the format, preview,
 save. The drawn bracket comes with the public pages (T5).

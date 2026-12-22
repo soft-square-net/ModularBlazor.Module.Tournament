@@ -1,0 +1,225 @@
+@page "/tournament/results/{Id:int}"
+@inherits TournamentPageBase
+@*
+  Enter and correct match results, and read the tables. Each playable match (both teams known, not a bye) has a score
+  for each side, and for a level knockout tie the penalty shoot-out. Saving goes to PUT .../matches/{id}/result, which
+  checks the rules and moves the winners on; the page then shows what the API returns. Needs tournament.score.
+  Every text goes through L; team names are dir="auto"; the layout uses logical properties, so it mirrors in right-to-left.
+*@
+<PageHeader Title="@L["Results"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Enter the score of each match. A level knockout tie also needs the penalty shoot-out. Reading needs tournament.read, entering results tournament.score."]
+    </p>
+    <div class="mn-actions">
+      <a class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" href="tournament/fixtures/@Id">@L["Fixtures"]</a>
+      <a class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" href="tournament">@L["Tournaments"]</a>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_standings is { Tables.Count: > 0 })
+  {
+    @foreach (var table in _standings.Tables)
+    {
+      <section class="mud-paper mud-elevation-1 mn-card" data-table="@(table.Group ?? "league")">
+        <h2 class="mud-typography mud-typography-h6">@(table.Group is null ? L["Table"] : L["Group {0}", table.Group])</h2>
+        <table class="mn-table">
+          <thead>
+            <tr>
+              <th scope="col">#</th><th scope="col">@L["Team"]</th><th scope="col">@L["P"]</th><th scope="col">@L["W"]</th><th scope="col">@L["D"]</th>
+              <th scope="col">@L["L"]</th><th scope="col">@L["GF"]</th><th scope="col">@L["GA"]</th><th scope="col">@L["GD"]</th><th scope="col">@L["Pts"]</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var row in table.Rows)
+            {
+              <tr>
+                <td>@row.Rank</td>
+                <td dir="auto">@Name(row.TeamId)</td>
+                <td>@row.Played</td><td>@row.Won</td><td>@row.Drawn</td><td>@row.Lost</td>
+                <td>@row.GoalsFor</td><td>@row.GoalsAgainst</td><td>@row.GoalDifference</td><td><strong>@row.Points</strong></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  }
+
+  @if (_plan is null || _plan.Stages.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This tournament has no fixtures yet."]</p>
+  }
+  else
+  {
+    @foreach (var stage in _plan.Stages)
+    {
+      <section class="mud-paper mud-elevation-1 mn-card">
+        <h2 class="mud-typography mud-typography-h6">@StageName(stage)</h2>
+        @foreach (var group in stage.Matches.GroupBy(m => m.Group).OrderBy(g => g.Key))
+        {
+          @if (group.Key is not null)
+          {
+            <h3 class="mud-typography mud-typography-subtitle1">@L["Group {0}", group.Key]</h3>
+          }
+          @foreach (var round in group.GroupBy(m => m.Round).OrderBy(r => r.Key))
+          {
+            <h4 class="mud-typography mud-typography-subtitle2">@RoundName(stage, round.Key)</h4>
+            <ol class="mn-panel">
+              @foreach (var match in round.OrderBy(m => m.Number))
+              {
+                var edit = EditOf(match);
+                var playable = !match.IsBye && match.HomeTeamId is not null && match.AwayTeamId is not null;
+                <li data-match="@match.Number">
+                  <span class="mn-muted">#@match.Number</span>
+                  <span dir="auto">@Side(match.HomeTeamId, match.HomeSource)</span>
+                  @if (match.IsBye)
+                  {
+                    <span class="mn-muted">@L["Bye: goes through"]</span>
+                  }
+                  else if (!playable)
+                  {
+                    <span class="mn-muted">@L["vs"]</span>
+                    <span dir="auto">@Side(match.AwayTeamId, match.AwaySource)</span>
+                  }
+                  else
+                  {
+                    <input type="number" min="0" class="mn-score" aria-label="@L["Home score"]" @bind="edit.Home" />
+                    <span class="mn-muted">:</span>
+                    <input type="number" min="0" class="mn-score" aria-label="@L["Away score"]" @bind="edit.Away" />
+                    <span dir="auto">@Side(match.AwayTeamId, match.AwaySource)</span>
+                    @if (stage.Kind == "knockout")
+                    {
+                      <span class="mn-muted">@L["Penalties"]</span>
+                      <input type="number" min="0" class="mn-score" aria-label="@L["Home penalties"]" @bind="edit.HomePens" />
+                      <span class="mn-muted">:</span>
+                      <input type="number" min="0" class="mn-score" aria-label="@L["Away penalties"]" @bind="edit.AwayPens" />
+                    }
+                    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SaveAsync(match)" disabled="@(Busy || edit.Home is null || edit.Away is null)">@L["Save"]</button>
+                    @if (match.HomeScore is not null)
+                    {
+                      <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => ClearAsync(match)" disabled="@Busy">@L["Clear"]</button>
+                    }
+                  }
+                </li>
+              }
+            </ol>
+          }
+        }
+      </section>
+    }
+  }
+</div>
+
+@code {
+  [Parameter] public int Id { get; set; }
+
+  private sealed class Edit
+  {
+    public int? Home { get; set; }
+    public int? Away { get; set; }
+    public int? HomePens { get; set; }
+    public int? AwayPens { get; set; }
+  }
+
+  private FixturePlanDto? _plan;
+  private StandingsDto? _standings;
+  private readonly Dictionary<int, Edit> _edits = [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      var plan = await Api.GetFixturesAsync(Id);
+      var standings = await Api.GetStandingsAsync(Id);
+      Show(plan, standings);
+    }, toast: false);
+  }
+
+  private void Show(FixturePlanDto plan, StandingsDto standings)
+  {
+    _plan = plan;
+    _standings = standings;
+    _edits.Clear(); // a fresh start from what the API holds
+  }
+
+  private Edit EditOf(MatchDto match)
+  {
+    if (!_edits.TryGetValue(match.Id ?? 0, out var edit))
+        _edits[match.Id ?? 0] = edit = new Edit { Home = match.HomeScore, Away = match.AwayScore, HomePens = match.HomePenalties, AwayPens = match.AwayPenalties };
+    return edit;
+  }
+
+  private async Task SaveAsync(MatchDto match)
+  {
+    var edit = EditOf(match);
+    await RunAsync(async () =>
+    {
+      var plan = await Api.RecordResultAsync(Id, match.Id ?? 0, new MatchResult
+      {
+        Version = match.Version ?? 0, HomeScore = edit.Home ?? 0, AwayScore = edit.Away ?? 0, HomePenalties = edit.HomePens, AwayPenalties = edit.AwayPens
+      });
+      Show(plan, await Api.GetStandingsAsync(Id));
+      await MudTail.ToastAsync(L["Result of match {0} saved.", match.Number], "success");
+    });
+  }
+
+  private async Task ClearAsync(MatchDto match)
+  {
+    await RunAsync(async () =>
+    {
+      var plan = await Api.ClearResultAsync(Id, match.Id ?? 0, match.Version ?? 0);
+      Show(plan, await Api.GetStandingsAsync(Id));
+      await MudTail.ToastAsync(L["Result of match {0} cleared.", match.Number], "success");
+    });
+  }
+
+  private string StageName(StageDto stage) => stage.Kind switch
+  {
+    "league" => L["League"],
+    "groups-knockout" => L["Group stage"],
+    _ => L["Knockout"],
+  };
+
+  private string RoundName(StageDto stage, int round)
+  {
+    if (stage.Kind != "knockout") return L["Round {0}", round];
+    return (stage.Rounds - round) switch
+    {
+      0 => L["Final"],
+      1 => L["Semi-finals"],
+      2 => L["Quarter-finals"],
+      var back => L["Round of {0}", 1 << (back + 1)],
+    };
+  }
+
+  private string Side(int? teamId, string? source)
+  {
+    if (teamId is int id) return Name(id);
+    var parts = (source ?? "").Split(':');
+    return parts switch
+    {
+      ["winner", var tie] => L["Winner of tie {0}", tie],
+      ["group", var group, var place] => L["Group {0}, place {1}", group, place],
+      _ => "?",
+    };
+  }
+
+  private string Name(int teamId)
+  {
+    var team = (_plan?.Teams ?? _standings?.Teams)?.FirstOrDefault(t => t.TeamId == teamId);
+    return team is null ? $"#{teamId}" : (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" || string.IsNullOrEmpty(team.NameEn) ? team.NameAr : team.NameEn);
+  }
+}

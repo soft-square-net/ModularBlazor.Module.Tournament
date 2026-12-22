@@ -172,4 +172,40 @@ public sealed class EfRepositories : IDisposable
         await using var other = _database.For("globex");
         (await new EfRepository<Stage>(other).AnyAsync(new AnyStageSpec(id), Ct)).ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task Results_and_resolved_teams_are_stored_and_a_stale_match_version_is_refused()
+    {
+        var id = await AddTournamentAsync();
+        await using (var context = _database.For("acme"))
+            await new EfRepository<Stage>(context).AddRangeAsync(FixtureGenerator.Generate([1, 2, 3, 4], new FixtureOptions(FixtureFormats.Knockout)).Select(p => Stage.From(id, p)), Ct);
+
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Stage>(context);
+            var stage = (await repo.ListAsync(new StagesOfSpec(id), Ct)).Single();
+            var one = stage.Matches.Single(m => m.Number == 1);
+            one.RecordResult(1, 1, 2, 4, Now);
+            stage.Matches.Single(m => m.Number == 3).SetTeams(4, null);
+            await repo.UpdateAsync(stage, Ct);
+        }
+
+        await using (var read = _database.For("acme"))
+        {
+            var stage = (await new EfRepository<Stage>(read).ListAsync(new StagesReadSpec(id), Ct)).Single();
+            var one = stage.Matches.Single(m => m.Number == 1);
+            (one.HomeScore, one.AwayScore, one.HomePenalties, one.AwayPenalties, one.Version).ShouldBe((1, 1, 2, 4, 1));
+            stage.Matches.Single(m => m.Number == 3).HomeTeamId.ShouldBe(4);
+        }
+
+        // Two writers read version 1; the second to save loses.
+        await using var a = _database.For("acme");
+        await using var b = _database.For("acme");
+        var stageA = (await new EfRepository<Stage>(a).ListAsync(new StagesOfSpec(id), Ct)).Single();
+        var stageB = (await new EfRepository<Stage>(b).ListAsync(new StagesOfSpec(id), Ct)).Single();
+        stageA.Matches.Single(m => m.Number == 2).RecordResult(1, 0, null, null, Now);
+        stageB.Matches.Single(m => m.Number == 2).RecordResult(0, 1, null, null, Now);
+        await new EfRepository<Stage>(a).UpdateAsync(stageA, Ct);
+        await Should.ThrowAsync<DbUpdateConcurrencyException>(async () => await new EfRepository<Stage>(b).UpdateAsync(stageB, Ct));
+    }
 }

@@ -1,0 +1,187 @@
+using soft.square.net.WebApi.Modules.Tournament.Core;
+using soft.square.net.WebApi.Modules.Tournament.Core.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
+
+namespace soft.square.net.WebApi.Modules.Tournament.UnitTests.Core;
+
+/// <summary>Result rules and knockout advancement over real stages.</summary>
+public class ResultAndAdvancementTests
+{
+    private static readonly DateTimeOffset Now = TestClock.Start;
+
+    private static List<Stage> Plan(int teams, FixtureOptions options) =>
+        [.. FixtureGenerator.Generate(Enumerable.Range(1, teams).ToList(), options).Select(p => Stage.From(1, p))];
+
+    private static Match Find(Stage stage, int number) => stage.Matches.Single(m => m.Number == number);
+
+    private static void Play(Stage stage, int number, int home, int away, int? hp = null, int? ap = null)
+    {
+        var match = Find(stage, number);
+        ResultRules.Validate(stage, match, SportProfile.Football, home, away, hp, ap).ShouldBeNull();
+        match.RecordResult(home, away, hp, ap, Now);
+    }
+
+    private static void Advance(List<Stage> stages)
+    {
+        foreach (var (match, (h, a)) in Advancement.Resolve(stages, SportProfile.Football)) match.SetTeams(h, a);
+    }
+
+    [Fact]
+    public void A_league_match_can_end_level_and_needs_no_penalties()
+    {
+        var stage = Plan(4, new FixtureOptions(FixtureFormats.League))[0];
+
+        ResultRules.Validate(stage, Find(stage, 1), SportProfile.Football, 1, 1, null, null).ShouldBeNull();
+        ResultRules.Validate(stage, Find(stage, 1), SportProfile.Football, 1, 1, 4, 3).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void A_sport_without_draws_refuses_a_level_score()
+    {
+        var stage = Plan(4, new FixtureOptions(FixtureFormats.League))[0];
+
+        ResultRules.Validate(stage, Find(stage, 1), SportProfile.Basketball, 80, 80, null, null).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void Scores_must_be_sane()
+    {
+        var stage = Plan(4, new FixtureOptions(FixtureFormats.League))[0];
+
+        ResultRules.Validate(stage, Find(stage, 1), SportProfile.Football, -1, 0, null, null).ShouldNotBeNull();
+        ResultRules.Validate(stage, Find(stage, 1), SportProfile.Football, 1000, 0, null, null).ShouldNotBeNull();
+        ResultRules.Validate(stage, Find(stage, 1), SportProfile.Football, 1, 0, 3, null).ShouldNotBeNull(); // one side only
+    }
+
+    [Fact]
+    public void A_single_leg_knockout_match_needs_a_winner_so_a_level_score_needs_penalties()
+    {
+        var stage = Plan(4, new FixtureOptions(FixtureFormats.Knockout))[0];
+        var match = Find(stage, 1);
+
+        ResultRules.Validate(stage, match, SportProfile.Football, 1, 1, null, null).ShouldNotBeNull();
+        ResultRules.Validate(stage, match, SportProfile.Football, 1, 1, 4, 3).ShouldBeNull();
+        ResultRules.Validate(stage, match, SportProfile.Football, 1, 1, 3, 3).ShouldNotBeNull();
+        ResultRules.Validate(stage, match, SportProfile.Football, 2, 1, 4, 3).ShouldNotBeNull(); // not level: no shoot-out
+        ResultRules.Validate(stage, match, SportProfile.Basketball, 80, 80, null, null).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void A_match_whose_teams_are_not_known_or_a_bye_has_no_result()
+    {
+        var stage = Plan(3, new FixtureOptions(FixtureFormats.Knockout))[0];
+
+        ResultRules.Validate(stage, stage.Matches.Single(m => m.IsBye), SportProfile.Football, 1, 0, null, null).ShouldNotBeNull();
+        ResultRules.Validate(stage, stage.Matches.Single(m => m.Round == 2), SportProfile.Football, 1, 0, null, null).ShouldBe("The teams of this match are not known yet.");
+    }
+
+    [Fact]
+    public void Winners_move_into_the_next_round_and_the_champion_is_known()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout));
+        var stage = stages[0];
+        Play(stage, 1, 2, 0); // seed 1 beats seed 4
+        Play(stage, 2, 0, 1); // seed 3 beats seed 2
+        Advance(stages);
+
+        var final = Find(stage, 3);
+        (final.HomeTeamId, final.AwayTeamId).ShouldBe((1, 3));
+        ResultRules.Validate(stage, final, SportProfile.Football, 1, 1, 5, 4).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_shoot_out_decides_who_goes_through()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout));
+        var stage = stages[0];
+        Play(stage, 1, 1, 1, 3, 5); // away side (seed 4) wins on penalties
+        Play(stage, 2, 1, 0);
+        Advance(stages);
+
+        Find(stage, 3).HomeTeamId.ShouldBe(4);
+    }
+
+    [Fact]
+    public void Corrected_results_move_the_teams_and_unplayed_slots_empty_again()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout));
+        var stage = stages[0];
+        Play(stage, 1, 2, 0);
+        Advance(stages);
+        Find(stage, 3).HomeTeamId.ShouldBe(1);
+
+        Find(stage, 1).ClearResult();
+        Advance(stages);
+
+        Find(stage, 3).HomeTeamId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_bye_advances_without_a_result()
+    {
+        var stages = Plan(3, new FixtureOptions(FixtureFormats.Knockout));
+        var stage = stages[0];
+
+        Advance(stages);
+
+        var semi = stage.Matches.Single(m => m.Round == 2);
+        semi.HomeTeamId.ShouldBe(1); // seed 1 had the bye
+        semi.AwayTeamId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Two_legs_use_the_aggregate_and_the_second_leg_needs_the_first()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout, Legs: 2));
+        var stage = stages[0];
+        var legTwo = stage.Matches.Single(m => m.Tie == 1 && m.Leg == 2);
+
+        ResultRules.Validate(stage, legTwo, SportProfile.Football, 0, 0, null, null).ShouldBe("Record the first leg first.");
+
+        var legOne = stage.Matches.Single(m => m.Tie == 1 && m.Leg == 1);
+        legOne.RecordResult(2, 0, null, null, Now); // home (seed 1) leads 2-0
+        ResultRules.Validate(stage, legOne, SportProfile.Football, 2, 0, null, null).ShouldBeNull();
+        ResultRules.Validate(stage, legTwo, SportProfile.Football, 3, 1, null, null).ShouldNotBeNull(); // aggregate 3-3: level, needs penalties
+        ResultRules.Validate(stage, legTwo, SportProfile.Football, 0, 0, null, null).ShouldBeNull();    // aggregate 2-0: seed 1 goes through
+    }
+
+    [Fact]
+    public void A_level_aggregate_after_leg_two_goes_to_penalties()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout, Legs: 2));
+        var stage = stages[0];
+        stage.Matches.Single(m => m.Tie == 1 && m.Leg == 1).RecordResult(1, 0, null, null, Now); // seed 1 leads 1-0
+        var legTwo = stage.Matches.Single(m => m.Tie == 1 && m.Leg == 2);
+
+        ResultRules.Validate(stage, legTwo, SportProfile.Football, 1, 0, null, null).ShouldNotBeNull(); // aggregate 1-1, no penalties
+        ResultRules.Validate(stage, legTwo, SportProfile.Football, 1, 0, 4, 2).ShouldBeNull();
+        legTwo.RecordResult(1, 0, 4, 2, Now); // seed 4 (home in leg 2) wins the shoot-out
+        stage.Matches.Single(m => m.Tie == 2 && m.Leg == 1).RecordResult(1, 0, null, null, Now);
+        stage.Matches.Single(m => m.Tie == 2 && m.Leg == 2).RecordResult(0, 1, null, null, Now);
+        Advance(stages);
+
+        stage.Matches.Single(m => m.Round == 2).HomeTeamId.ShouldBe(4);
+    }
+
+    [Fact]
+    public void Group_places_fill_the_knockout_once_a_group_is_finished()
+    {
+        var stages = Plan(8, new FixtureOptions(FixtureFormats.GroupsKnockout, GroupCount: 2, Advancing: 2));
+        var groups = stages[0];
+        var knockout = stages[1];
+        Advance(stages);
+        knockout.Matches.Where(m => m.Round == 1).ShouldAllBe(m => m.HomeTeamId == null && m.AwayTeamId == null);
+
+        // Group A: the lowest team id wins every match.
+        foreach (var match in groups.Matches.Where(m => m.Group == "A"))
+        {
+            var homeWins = match.HomeTeamId < match.AwayTeamId;
+            match.RecordResult(homeWins ? 1 : 0, homeWins ? 0 : 1, null, null, Now);
+        }
+        Advance(stages);
+
+        var groupA = groups.Matches.Where(m => m.Group == "A").SelectMany(m => new[] { m.HomeTeamId!.Value, m.AwayTeamId!.Value }).Distinct().Min();
+        knockout.Matches.Single(m => m.HomeSource == "group:A:1").HomeTeamId.ShouldBe(groupA);
+        knockout.Matches.Where(m => m.HomeSource == "group:B:1" || m.AwaySource == "group:B:1").ShouldAllBe(m => m.HomeTeamId == null || m.AwayTeamId == null);
+    }
+}
