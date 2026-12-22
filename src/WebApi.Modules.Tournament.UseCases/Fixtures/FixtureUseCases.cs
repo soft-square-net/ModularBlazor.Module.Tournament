@@ -9,13 +9,13 @@ namespace soft.square.net.WebApi.Modules.Tournament.UseCases.Fixtures;
 /// <summary>One match as the API returns it. A team is null until earlier matches decide it, and then <c>HomeSource</c>/<c>AwaySource</c> say how (<c>winner:3</c>, <c>group:A:1</c>).</summary>
 public sealed record MatchDto(int Round, int Number, int Tie, int Leg, string? Group, int? HomeTeamId, int? AwayTeamId, string? HomeSource, string? AwaySource, bool IsBye,
     int Id = 0, int Version = 0, int? HomeScore = null, int? AwayScore = null, int? HomePenalties = null, int? AwayPenalties = null, string? ReportPublicId = null, DateTimeOffset? KickoffAt = null,
-    IReadOnlyList<MatchEventDto>? Events = null);
+    IReadOnlyList<MatchEventDto>? Events = null, bool ExtraTime = false);
 
 /// <summary>A goal or a card of a match: <c>Kind</c> is goal, penalty, own-goal, yellow or red; <c>TeamId</c> is the player's team (an own goal counts for the other side).</summary>
 public sealed record MatchEventDto(string Kind, int TeamId, int Minute, string Player, string? Assist = null);
 
 /// <summary>One stage with its matches in play order.</summary>
-public sealed record StageDto(string Kind, int Order, int Legs, int Rounds, IReadOnlyList<MatchDto> Matches);
+public sealed record StageDto(string Kind, int Order, int Legs, int Rounds, IReadOnlyList<MatchDto> Matches, bool AwayGoals = false);
 
 /// <summary>The planned fixtures with the names of the teams in them (by id), so a screen can draw them without more calls.</summary>
 public sealed record FixturePlanDto(int TournamentId, bool Saved, IReadOnlyList<StageDto> Stages, IReadOnlyList<ParticipantNameDto> Teams);
@@ -24,21 +24,21 @@ public sealed record FixturePlanDto(int TournamentId, bool Saved, IReadOnlyList<
 public sealed record ParticipantNameDto(int TeamId, string NameAr, string NameEn, string ShortName);
 
 /// <summary>What the user asks for: the format and its settings, and optionally a shuffle number (the same number gives the same draw).</summary>
-public sealed record FixtureRequest(string Format, int Legs = 1, int GroupCount = 2, int Advancing = 2, int? ShuffleSeed = null, bool ThirdPlace = false)
+public sealed record FixtureRequest(string Format, int Legs = 1, int GroupCount = 2, int Advancing = 2, int? ShuffleSeed = null, bool ThirdPlace = false, bool AwayGoals = false)
 {
-    internal FixtureOptions ToOptions() => new(Format, Legs, GroupCount, Advancing, ShuffleSeed, ThirdPlace);
+    internal FixtureOptions ToOptions() => new(Format, Legs, GroupCount, Advancing, ShuffleSeed, ThirdPlace, AwayGoals);
 }
 
 public static class FixturePlans
 {
     public static StageDto ToDto(PlannedStage s) =>
-        new(s.Kind, s.Order, s.Legs, s.Rounds, [.. s.Matches.Select(m => new MatchDto(m.Round, m.Number, m.Tie, m.Leg, m.Group, m.HomeTeamId, m.AwayTeamId, m.HomeSource, m.AwaySource, m.IsBye))]);
+        new(s.Kind, s.Order, s.Legs, s.Rounds, [.. s.Matches.Select(m => new MatchDto(m.Round, m.Number, m.Tie, m.Leg, m.Group, m.HomeTeamId, m.AwayTeamId, m.HomeSource, m.AwaySource, m.IsBye))], s.AwayGoals);
 
     public static StageDto ToDto(Stage s) =>
         new(s.Kind, s.Order, s.Legs, s.Rounds, [.. s.Matches.OrderBy(m => m.Number).Select(m =>
             new MatchDto(m.Round, m.Number, m.Tie, m.Leg, m.Group, m.HomeTeamId, m.AwayTeamId, m.HomeSource, m.AwaySource, m.IsBye,
                 m.Id, m.Version, m.HomeScore, m.AwayScore, m.HomePenalties, m.AwayPenalties, m.ReportPublicId, m.KickoffAt,
-                [.. m.Events.Select(e => new MatchEventDto(e.Kind, e.TeamId, e.Minute, e.Player, e.Assist))]))]);
+                [.. m.Events.Select(e => new MatchEventDto(e.Kind, e.TeamId, e.Minute, e.Player, e.Assist))], m.ExtraTime))], s.AwayGoals);
 
     public static async Task<IReadOnlyList<ParticipantNameDto>> Names(IReadRepository<Team> teams, Competition tournament, CancellationToken ct)
     {

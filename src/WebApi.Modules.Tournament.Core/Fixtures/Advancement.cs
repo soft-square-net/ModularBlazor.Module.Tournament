@@ -31,7 +31,7 @@ public static class Advancement
                 }
                 foreach (var tie in round.GroupBy(m => m.Tie))
                 {
-                    var winner = Winner([.. tie.OrderBy(m => m.Leg)], sides);
+                    var winner = Winner([.. tie.OrderBy(m => m.Leg)], sides, stage.AwayGoals);
                     winners[tie.Key] = winner;
                     losers[tie.Key] = winner is null ? null : Other(tie.OrderBy(m => m.Leg).First(), sides, winner.Value);
                 }
@@ -68,7 +68,7 @@ public static class Advancement
     }
 
     /// <summary>The team that wins a tie: the bye's team, the better of the score or aggregate, or the shoot-out. Null while undecided.</summary>
-    private static int? Winner(List<Match> legs, Dictionary<Match, (int? Home, int? Away)> sides)
+    private static int? Winner(List<Match> legs, Dictionary<Match, (int? Home, int? Away)> sides, bool awayGoals)
     {
         var first = legs[0];
         if (first.IsBye) return sides[first].Home;
@@ -86,6 +86,13 @@ public static class Advancement
             bGoals += last.HomeScore!.Value;
         }
         if (aGoals != bGoals) return aGoals > bGoals ? a : b;
+        if (awayGoals && legs.Count == 2)
+        {
+            // a was away in the second leg, b in the first.
+            var aAway = last.AwayScore!.Value;
+            var bAway = first.AwayScore!.Value;
+            if (aAway != bAway) return aAway > bAway ? a : b;
+        }
         if (last.HomePenalties is null || last.AwayPenalties is null) return null;
         var lastSides = sides[last];
         return last.HomePenalties > last.AwayPenalties ? lastSides.Home : lastSides.Away;

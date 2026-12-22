@@ -55,6 +55,22 @@ public sealed class FixturesPageTests : TournamentTestContext
     }
 
     [Fact]
+    public void The_away_goals_option_shows_only_for_two_legs_and_goes_with_the_request()
+    {
+        var cut = Loaded();
+        cut.Find("#mn-format").Change("knockout");
+        cut.FindAll("#mn-awaygoals").ShouldBeEmpty(); // one leg
+
+        cut.Find("#mn-legs").Change("2");
+        cut.Find("#mn-awaygoals").Change(true);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/tournament/tournaments/7/fixtures/preview")));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
+        body.RootElement.GetProperty("awayGoals").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
     public void A_preview_names_the_rounds_from_the_final_and_points_later_rounds_at_earlier_ties()
     {
         var cut = Loaded();

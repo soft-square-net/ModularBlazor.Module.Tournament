@@ -122,6 +122,7 @@
                     <span dir="auto">@Side(match.AwayTeamId, match.AwaySource)</span>
                     @if (stage.Kind == "knockout")
                     {
+                      <label class="mn-muted"><input type="checkbox" class="mn-aet" @bind="edit.ExtraTime" /> @L["After extra time"]</label>
                       <span class="mn-muted">@L["Penalties"]</span>
                       <input type="number" min="0" class="mn-score" aria-label="@L["Home penalties"]" @bind="edit.HomePens" />
                       <span class="mn-muted">:</span>
@@ -182,6 +183,7 @@
     public int? Home { get; set; }
     public int? Away { get; set; }
     public int? HomePens { get; set; }
+    public bool ExtraTime { get; set; }
     public int? AwayPens { get; set; }
     public string? Report { get; set; }
     public DateTime? Kickoff { get; set; }
@@ -221,7 +223,7 @@
   private Edit EditOf(MatchDto match)
   {
     if (!_edits.TryGetValue(match.Id ?? 0, out var edit))
-        _edits[match.Id ?? 0] = edit = new Edit { Home = match.HomeScore, Away = match.AwayScore, HomePens = match.HomePenalties, AwayPens = match.AwayPenalties, Report = match.ReportPublicId, Kickoff = match.KickoffAt?.UtcDateTime };
+        _edits[match.Id ?? 0] = edit = new Edit { Home = match.HomeScore, Away = match.AwayScore, HomePens = match.HomePenalties, AwayPens = match.AwayPenalties, ExtraTime = match.ExtraTime == true, Report = match.ReportPublicId, Kickoff = match.KickoffAt?.UtcDateTime };
     return edit;
   }
 
@@ -232,7 +234,7 @@
     {
       var plan = await Api.RecordResultAsync(Id, match.Id ?? 0, new MatchResult
       {
-        Version = match.Version ?? 0, HomeScore = edit.Home ?? 0, AwayScore = edit.Away ?? 0, HomePenalties = edit.HomePens, AwayPenalties = edit.AwayPens
+        Version = match.Version ?? 0, HomeScore = edit.Home ?? 0, AwayScore = edit.Away ?? 0, HomePenalties = edit.HomePens, AwayPenalties = edit.AwayPens, ExtraTime = edit.ExtraTime
       });
       Show(plan, await Api.GetStandingsAsync(Id));
       await MudTail.ToastAsync(L["Result of match {0} saved.", match.Number], "success");

@@ -9,7 +9,7 @@ public static class ResultRules
 {
     public const int MaxScore = 999;
 
-    public static string? Validate(Stage stage, Match match, SportProfile sport, int home, int away, int? homePens, int? awayPens)
+    public static string? Validate(Stage stage, Match match, SportProfile sport, int home, int away, int? homePens, int? awayPens, bool extraTime = false)
     {
         if (match.IsBye) return "A bye has no result.";
         if (match.HomeTeamId is null || match.AwayTeamId is null) return "The teams of this match are not known yet.";
@@ -33,10 +33,17 @@ public static class ResultRules
                 var aggregateHome = first.HomeScore!.Value + away;
                 var aggregateAway = first.AwayScore!.Value + home;
                 level = aggregateHome == aggregateAway;
+                // Away goals: A (first leg's home side) scored `away` away from home here, B scored first.AwayScore in the first leg.
+                if (level && stage.AwayGoals) level = away == first.AwayScore!.Value;
                 decides = true;
             }
         }
 
+        if (extraTime)
+        {
+            if (!sport.HasExtraTime) return "This sport has no extra time.";
+            if (!decides) return "Extra time is only for a knockout match that decides the tie.";
+        }
         if (!sport.AllowsDraw && home == away) return "This sport has no draws.";
         if (hasPens)
         {

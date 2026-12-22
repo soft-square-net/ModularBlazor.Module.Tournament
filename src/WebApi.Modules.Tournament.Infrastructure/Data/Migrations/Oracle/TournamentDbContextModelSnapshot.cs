@@ -195,6 +195,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<int?>("AwayTeamId")
                         .HasColumnType("NUMBER(10)");
 
+                    b.Property<bool>("ExtraTime")
+                        .HasColumnType("BOOLEAN");
+
                     b.Property<string>("Group")
                         .HasMaxLength(8)
                         .HasColumnType("NVARCHAR2(8)");
@@ -321,6 +324,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .HasColumnType("NUMBER(10)");
 
                     OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AwayGoals")
+                        .HasColumnType("BOOLEAN");
 
                     b.Property<string>("Kind")
                         .IsRequired()

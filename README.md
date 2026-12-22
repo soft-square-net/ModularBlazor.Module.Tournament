@@ -121,6 +121,15 @@ aggregate or penalties). It follows the normal result rules: one leg, and a leve
 teams in the knockout (400 otherwise); a league ignores the option. The public bracket and the Results page label the match
 "Third place". No database change: the sources are plain text.
 
+### Extra time and away goals
+
+A result may set `extraTime: true` when the match went past regular time (only a knockout match that decides its tie, in a sport that
+has extra time; 400 otherwise). The scores then include extra time, and the public page marks the result "a.e.t." / "بعد الوقت الإضافي".
+A fixture request for a two-leg knockout may set `awayGoals: true` (400 with one leg; a league ignores it): a level aggregate is then
+decided by the goals each side scored away from home, and only if those are level too does the shoot-out decide. The stage keeps the
+rule (`awayGoals` in the stage), so changing the request later does not change a saved plan. Database: `stages.AwayGoals` and
+`matches.ExtraTime` (migration `AddExtraTimeAwayGoals`, all four providers).
+
 ### Goals and cards
 
 A finished match may list its events: `kind` is `goal`, `penalty`, `own-goal`, `yellow` or `red`; `teamId` is the team of the player

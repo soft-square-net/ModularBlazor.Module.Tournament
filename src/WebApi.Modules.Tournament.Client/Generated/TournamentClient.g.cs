@@ -3083,6 +3083,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.Text.Json.Serialization.JsonPropertyName("thirdPlace")]
         public bool? ThirdPlace { get; set; } = false;
 
+        [System.Text.Json.Serialization.JsonPropertyName("awayGoals")]
+        public bool? AwayGoals { get; set; } = false;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -3154,6 +3157,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("events")]
         public System.Collections.Generic.IReadOnlyList<MatchEventDto>? Events { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("extraTime")]
+        public bool? ExtraTime { get; set; } = false;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -3280,6 +3286,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("awayPenalties")]
         public int? AwayPenalties { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("extraTime")]
+        public bool? ExtraTime { get; set; } = false;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -3884,6 +3893,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.Text.Json.Serialization.JsonPropertyName("matches")]
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<MatchDto> Matches { get; set; } = new System.Collections.Generic.List<MatchDto>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("awayGoals")]
+        public bool? AwayGoals { get; set; } = false;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

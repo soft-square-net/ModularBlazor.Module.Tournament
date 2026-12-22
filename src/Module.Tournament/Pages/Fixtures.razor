@@ -61,6 +61,12 @@
           <label class="mud-input-label" for="mn-third"><input id="mn-third" type="checkbox" @bind="_thirdPlace" /> @L["Third-place match"]</label>
         </div>
       }
+      @if (_format != "league" && _legs == 2)
+      {
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="mn-awaygoals"><input id="mn-awaygoals" type="checkbox" @bind="_awayGoals" /> @L["Away goals decide a level tie"]</label>
+        </div>
+      }
       <div class="mud-input-control">
         <label class="mud-input-label" for="mn-shuffle">@L["Shuffle number (empty: keep the seed order)"]</label>
         <div class="mud-input-wrapper"><input id="mn-shuffle" type="number" class="mud-input-slot" @bind="_shuffle" /></div>
@@ -125,6 +131,7 @@
   private int _advancing = 2;
   private int? _shuffle;
   private bool _thirdPlace;
+  private bool _awayGoals;
   private int _version;
   private FixturePlanDto? _plan;
   private bool _saved;
@@ -149,7 +156,7 @@
     }, toast: false);
   }
 
-  private FixtureRequest Request() => new() { Format = _format, Legs = _legs, GroupCount = _groups, Advancing = _advancing, ShuffleSeed = _shuffle, ThirdPlace = _thirdPlace && _format != "league" };
+  private FixtureRequest Request() => new() { Format = _format, Legs = _legs, GroupCount = _groups, Advancing = _advancing, ShuffleSeed = _shuffle, ThirdPlace = _thirdPlace && _format != "league", AwayGoals = _awayGoals && _legs == 2 && _format != "league" };
 
   private async Task PreviewAsync()
   {

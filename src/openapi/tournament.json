@@ -1404,6 +1404,10 @@
           "thirdPlace": {
             "type": "boolean",
             "default": false
+          },
+          "awayGoals": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1532,6 +1536,10 @@
             "items": {
               "$ref": "#/components/schemas/MatchEventDto"
             }
+          },
+          "extraTime": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1657,6 +1665,10 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "extraTime": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -2288,6 +2300,10 @@
             "items": {
               "$ref": "#/components/schemas/MatchDto"
             }
+          },
+          "awayGoals": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
