@@ -119,6 +119,7 @@ public sealed class FakeApi : HttpMessageHandler
         if (path == "/api/tournament/tournaments/8/fixtures") return Json(SavedPlan);
         if (path == "/api/tournament/tournaments/8/standings") return Json(Standings);
         if (path == "/api/tournament/tournaments/8/matches/12/result" && request.Method == HttpMethod.Put) return Json(SavedPlan);
+        if (path == "/api/tournament/tournaments/8/matches/11/report" && request.Method == HttpMethod.Put) return Json(SavedPlan);
         return AnswerOthers(request, path);
     }
 

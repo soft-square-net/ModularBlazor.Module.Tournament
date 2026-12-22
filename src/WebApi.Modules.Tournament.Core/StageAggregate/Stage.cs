@@ -77,6 +77,14 @@ public sealed class Match : ITenantOwned
     public DateTimeOffset? PlayedAt { get; private set; }
     public int Version { get; private set; }
 
+    /// <summary>The public id of the Content post that reports on this match (a post of any kind); null: no report. Only a finished match has one.</summary>
+    public string? ReportPublicId { get; private set; }
+
+    public const int MaxReportIdLength = 64;
+
+    /// <summary>A public id is letters, digits, '-' and '_' (what Content issues), at most <see cref="MaxReportIdLength"/>.</summary>
+    public static bool IsReportId(string? id) => id is { Length: > 0 and <= MaxReportIdLength } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
     public bool HasResult => HomeScore is not null && AwayScore is not null;
 
     /// <summary>Records (or corrects) the result. The rules of the result are checked by <see cref="ResultRules"/> before this.</summary>
@@ -90,10 +98,18 @@ public sealed class Match : ITenantOwned
         Version++;
     }
 
+    /// <summary>Links (or, with null, unlinks) the match report.</summary>
+    public void SetReport(string? publicId)
+    {
+        ReportPublicId = publicId;
+        Version++;
+    }
+
     public void ClearResult()
     {
         HomeScore = AwayScore = HomePenalties = AwayPenalties = null;
         PlayedAt = null;
+        ReportPublicId = null;
         Version++;
     }
 

@@ -136,3 +136,31 @@ public static class StandingsBuilder
         return tables;
     }
 }
+
+/// <summary>Links the Content post <paramref name="PublicId"/> as the match's report, or unlinks it (null). Needs a finished match.</summary>
+public sealed record SetMatchReportCommand(int TournamentId, int MatchId, int Version, string? PublicId) : ICommand<Result<FixturePlanDto>>;
+
+public sealed record MatchReportEvent(int TournamentId, int MatchId, int Number, string? PublicId);
+
+public sealed class SetMatchReportHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Team> teams, IIntegrationEvents events)
+    : ICommandHandler<SetMatchReportCommand, Result<FixturePlanDto>>
+{
+    public async ValueTask<Result<FixturePlanDto>> Handle(SetMatchReportCommand c, CancellationToken ct)
+    {
+        var id = string.IsNullOrWhiteSpace(c.PublicId) ? null : c.PublicId.Trim();
+        if (id is not null && !Match.IsReportId(id))
+            return Result<FixturePlanDto>.Invalid(new ValidationError("publicId", $"The report is a post's public id: letters, digits, - and _, at most {Match.MaxReportIdLength}."));
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(c.TournamentId), ct);
+        if (tournament is null) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Tournament", c.TournamentId));
+        var all = await stages.ListAsync(new StagesOfSpec(c.TournamentId), ct);
+        if (ResultSupport.Find(all, c.MatchId) is not var (stage, match)) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Match", c.MatchId));
+        if (match.Version != c.Version) return Result<FixturePlanDto>.Conflict(Checks.Stale("Match", c.MatchId, match.Version, c.Version));
+        if (id is not null && !match.HasResult) return Result<FixturePlanDto>.Conflict("Only a finished match has a report: record its result first.");
+        if (match.ReportPublicId == id) return new FixturePlanDto(c.TournamentId, true, [.. all.Select(FixturePlans.ToDto)], await FixturePlans.Names(teams, tournament, ct));
+
+        match.SetReport(id);
+        events.Publish(TournamentEvents.ReportChanged, new MatchReportEvent(c.TournamentId, match.Id, match.Number, id), TournamentEvents.TournamentSubject(c.TournamentId));
+        await stages.UpdateAsync(stage, ct);
+        return new FixturePlanDto(c.TournamentId, true, [.. all.Select(FixturePlans.ToDto)], await FixturePlans.Names(teams, tournament, ct));
+    }
+}

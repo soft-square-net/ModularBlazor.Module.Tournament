@@ -5,7 +5,7 @@ Tournaments of any sport, football (soccer) first: a runtime module of the
 [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture) layers, generated from the
 `platform-module-ca` template. Arabic and English, right-to-left and left-to-right, everywhere.
 
-> **Status: phase T5 (public site pages, in Module.Site).** Teams and tournaments (T1), fixtures (T2), results, tables and
+> **Status: phase T7 (match reports, linking half; see "Match reports").** Teams and tournaments (T1), fixtures (T2), results, tables and
 > knockout advancement (T3), and now an anonymous public API returning finished HTML fragments. Site pages, widgets, SEO
 > and match reports come in T5 to T7. Design:
 > `tournament-module-design.md` in the shared workspace.
@@ -106,7 +106,8 @@ second. Entering results needs `tournament.score`; each match has its own `versi
 | Route | Permission | What it does |
 |---|---|---|
 | `PUT /tournaments/{id}/matches/{matchId}/result` `{ version, homeScore, awayScore, homePenalties, awayPenalties }` | `tournament.score` | records or corrects; returns the updated fixtures |
-| `DELETE /tournaments/{id}/matches/{matchId}/result?version=` | `tournament.score` | takes it back; returns the updated fixtures |
+| `DELETE /tournaments/{id}/matches/{matchId}/result?version=` | `tournament.score` | takes it back (and drops the match's report link); returns the updated fixtures |
+| `PUT /tournaments/{id}/matches/{matchId}/report` `{ version, publicId }` | `tournament.score` | links the Content post with that public id as the match's report, or unlinks it (`publicId` null or empty); a match needs a result first (409); an id is letters, digits, `-` and `_`, 64 at most (400); returns the updated fixtures |
 | `GET /tournaments/{id}/standings` | `tournament.read` | one table for a league, one per group; knockout stages have none |
 
 ## Publishing and the public API (T4)
@@ -134,6 +135,21 @@ Module.Site shows the pages `/{lang}/tournaments`, `/{lang}/tournaments/{id}` an
 
 Events for caches and other modules: `tournament.tournament-published.v1`, `...-unpublished.v1`, `...-changed.v1` (a
 published tournament's details changed), `tournament.result-recorded.v1` and `...-cleared.v1`.
+
+### Match reports
+
+A match report is a Content post of any kind; the match keeps its **public id** (`reportPublicId` in the fixtures). The
+public tournament and team pages look each linked post up anonymously through the gateway
+(`GET {Tournament:ApiBaseUrl}/api/content/public/{publicId}?culture=`, tenant in `X-Tenant`) and show a link
+**Match report / تقرير المباراة** beside the match, to the post's canonical path (an `https://` address or a site path;
+anything else is dropped). A post that is not published, a failure, a slow answer (`Tournament:RequestTimeoutSeconds`,
+default 5) or an empty `Tournament:ApiBaseUrl` (the default) leaves the link out and the page still answers. One page
+looks up 60 reports at most. Linking or unlinking sends `tournament.report-changed.v1` (`{ TournamentId, MatchId, Number, PublicId }`).
+
+Not done yet: the post kind `tournament.match-report` (a DynamicFields root field), the report's own link back to its
+match, and a **Create report** button that opens Content's new-post dialog with the kind and match prefilled. Those need
+changes in Content and DynamicFields. Until then, write the report in Content as any post and paste its public id on the
+**Results** page.
 
 In the Blazor client the **Results** button on a tournament opens `/tournament/results/{id}`: the tables, then every match
 with its score fields (and penalties in a knockout).

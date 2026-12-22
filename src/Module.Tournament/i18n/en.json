@@ -1,4 +1,9 @@
 {
   "$comment": "English texts of the Tournament client module. The keys are already the English texts, so this file only rewords: add a key here to change its English text without touching the code.",
-  "Hide {0}": "Hide {0} (Tournament)"
+  "Hide {0}": "Hide {0} (Tournament)",
+  "Match report (post public id)": "Match report (post public id)",
+  "Link report": "Link report",
+  "Unlink report": "Unlink report",
+  "Report of match {0} linked.": "Report of match {0} linked.",
+  "Report of match {0} unlinked.": "Report of match {0} unlinked."
 }
