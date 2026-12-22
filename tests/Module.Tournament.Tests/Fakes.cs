@@ -64,6 +64,23 @@ public sealed class FakeApi : HttpMessageHandler
           { "key": "basketball", "scoreUnit": "points", "allowsDraw": false, "winPoints": 2, "drawPoints": 0, "lossPoints": 1, "hasExtraTime": true, "hasPenalties": false } ]
         """;
 
+    private const string Tournament = """
+        { "id": 7, "nameAr": "الدوري", "nameEn": "League", "sport": "football", "startsOn": null, "endsOn": null, "published": false,
+          "teamCount": 4, "teams": [], "createdBy": "u1", "createdAt": "2026-12-01T09:00:00Z", "updatedAt": "2026-12-01T09:00:00Z", "version": 5 }
+        """;
+
+    private const string NoFixtures = """{ "tournamentId": 7, "saved": false, "stages": [], "teams": [] }""";
+
+    private const string Plan = """
+        { "tournamentId": 7, "saved": false,
+          "teams": [ { "teamId": 1, "nameAr": "الأهلي", "nameEn": "Al Ahly", "shortName": "ALA" }, { "teamId": 2, "nameAr": "الزمالك", "nameEn": "Zamalek", "shortName": "ZSC" },
+                     { "teamId": 3, "nameAr": "بيراميدز", "nameEn": "Pyramids", "shortName": "PYR" }, { "teamId": 4, "nameAr": "المصري", "nameEn": "Masry", "shortName": "MSR" } ],
+          "stages": [ { "kind": "knockout", "order": 1, "legs": 1, "rounds": 2, "matches": [
+            { "round": 1, "number": 1, "tie": 1, "leg": 1, "group": null, "homeTeamId": 1, "awayTeamId": 4, "homeSource": null, "awaySource": null, "isBye": false },
+            { "round": 1, "number": 2, "tie": 2, "leg": 1, "group": null, "homeTeamId": 2, "awayTeamId": 3, "homeSource": null, "awaySource": null, "isBye": false },
+            { "round": 2, "number": 3, "tie": 3, "leg": 1, "group": null, "homeTeamId": null, "awayTeamId": null, "homeSource": "winner:1", "awaySource": "winner:2", "isBye": false } ] } ] }
+        """;
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.PathAndQuery;
@@ -71,6 +88,9 @@ public sealed class FakeApi : HttpMessageHandler
         var answer = path.StartsWith("/api/tournament/teams?", StringComparison.Ordinal) ? Json(Teams)
             : path.StartsWith("/api/tournament/tournaments?", StringComparison.Ordinal) ? Json(Tournaments)
             : path == "/api/tournament/tournaments/sports" ? Json(Sports)
+            : path == "/api/tournament/tournaments/7" ? Json(Tournament)
+            : path == "/api/tournament/tournaments/7/fixtures" && request.Method == HttpMethod.Get ? Json(NoFixtures)
+            : path == "/api/tournament/tournaments/7/fixtures/preview" ? Json(Plan)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
         return Task.FromResult(answer);
     }

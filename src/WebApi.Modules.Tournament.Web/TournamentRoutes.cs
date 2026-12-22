@@ -13,6 +13,8 @@ public sealed class TournamentRoutes : ICarterModule
     {
         // Problem details for domain rules and lost races, on the module's own groups (module code, unloads with it).
         Teams.TeamEndpoints.Map(app.MapGroup("/teams").WithTags("Teams").AddEndpointFilter<TournamentProblemsFilter>());
-        Tournaments.TournamentEndpoints.Map(app.MapGroup("/tournaments").WithTags("Tournaments").AddEndpointFilter<TournamentProblemsFilter>());
+        var tournaments = app.MapGroup("/tournaments").WithTags("Tournaments").AddEndpointFilter<TournamentProblemsFilter>();
+        Tournaments.TournamentEndpoints.Map(tournaments);
+        Tournaments.FixtureEndpoints.Map(tournaments);
     }
 }

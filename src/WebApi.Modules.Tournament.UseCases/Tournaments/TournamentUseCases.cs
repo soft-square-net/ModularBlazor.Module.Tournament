@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Tournament.Core;
+using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 
@@ -120,7 +121,7 @@ public sealed class ListSportsHandler : IQueryHandler<ListSportsQuery, Result<IR
 /// <summary>Add a team to a tournament's participants.</summary>
 public sealed record AddParticipantCommand(int TournamentId, int Version, int TeamId) : ICommand<Result<TournamentDto>>;
 
-public sealed class AddParticipantHandler(IRepository<Competition> tournaments, IReadRepository<Team> teams, TimeProvider clock)
+public sealed class AddParticipantHandler(IRepository<Competition> tournaments, IReadRepository<Team> teams, IReadRepository<Stage> stages, TimeProvider clock)
     : ICommandHandler<AddParticipantCommand, Result<TournamentDto>>
 {
     public async ValueTask<Result<TournamentDto>> Handle(AddParticipantCommand c, CancellationToken ct)
@@ -128,6 +129,8 @@ public sealed class AddParticipantHandler(IRepository<Competition> tournaments, 
         var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionByIdSpec(c.TournamentId), ct);
         if (tournament is null) return Result<TournamentDto>.NotFound(Checks.NotFound("Tournament", c.TournamentId));
         if (tournament.Version != c.Version) return Result<TournamentDto>.Conflict(Checks.Stale("Tournament", c.TournamentId, tournament.Version, c.Version));
+        if (await stages.AnyAsync(new AnyStageSpec(c.TournamentId), ct))
+            return Result<TournamentDto>.Conflict("The tournament has fixtures; clear them before changing its teams.");
         if (await teams.FirstOrDefaultAsync(new TeamByIdSpec(c.TeamId), ct) is null)
             return Result<TournamentDto>.NotFound(Checks.NotFound("Team", c.TeamId));
         tournament.AddTeam(c.TeamId, clock.GetUtcNow());
@@ -139,7 +142,7 @@ public sealed class AddParticipantHandler(IRepository<Competition> tournaments, 
 /// <summary>Remove a team from an unpublished tournament.</summary>
 public sealed record RemoveParticipantCommand(int TournamentId, int Version, int TeamId) : ICommand<Result<TournamentDto>>;
 
-public sealed class RemoveParticipantHandler(IRepository<Competition> tournaments, IReadRepository<Team> teams, TimeProvider clock)
+public sealed class RemoveParticipantHandler(IRepository<Competition> tournaments, IReadRepository<Team> teams, IReadRepository<Stage> stages, TimeProvider clock)
     : ICommandHandler<RemoveParticipantCommand, Result<TournamentDto>>
 {
     public async ValueTask<Result<TournamentDto>> Handle(RemoveParticipantCommand c, CancellationToken ct)
@@ -147,6 +150,8 @@ public sealed class RemoveParticipantHandler(IRepository<Competition> tournament
         var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionByIdSpec(c.TournamentId), ct);
         if (tournament is null) return Result<TournamentDto>.NotFound(Checks.NotFound("Tournament", c.TournamentId));
         if (tournament.Version != c.Version) return Result<TournamentDto>.Conflict(Checks.Stale("Tournament", c.TournamentId, tournament.Version, c.Version));
+        if (await stages.AnyAsync(new AnyStageSpec(c.TournamentId), ct))
+            return Result<TournamentDto>.Conflict("The tournament has fixtures; clear them before changing its teams.");
         tournament.RemoveTeam(c.TeamId, clock.GetUtcNow());
         await tournaments.UpdateAsync(tournament, ct);
         return TournamentDto.From(tournament, await Participants.Load(teams, tournament, ct));

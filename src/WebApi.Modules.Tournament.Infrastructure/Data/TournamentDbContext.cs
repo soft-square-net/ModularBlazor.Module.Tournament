@@ -4,6 +4,7 @@ using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 
 namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data;
 
@@ -25,6 +26,8 @@ public sealed class TournamentDbContext(DbContextOptions<TournamentDbContext> op
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<Competition> Tournaments => Set<Competition>();
     public DbSet<Participant> Participants => Set<Participant>();
+    public DbSet<Stage> Stages => Set<Stage>();
+    public DbSet<Match> Matches => Set<Match>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

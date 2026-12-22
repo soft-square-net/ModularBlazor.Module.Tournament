@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 
 namespace soft.square.net.WebApi.Modules.Tournament.IntegrationTests.Data;
@@ -106,5 +108,68 @@ public sealed class EfRepositories : IDisposable
         await using var read = _database.For("acme");
         (await new EfRepository<Competition>(read).FirstOrDefaultAsync(new CompetitionReadSpec(id), Ct))!.Teams.Single().TeamId.ShouldBe(b.Id);
         (await new EfRepository<Team>(read).GetByIdAsync(a.Id, Ct)).ShouldNotBeNull();
+    }
+
+    private async Task<int> AddTournamentAsync(string tenant = "acme")
+    {
+        await using var context = _database.For(tenant);
+        return (await new EfRepository<Competition>(context).AddAsync(Competition.Create("user-1", "الدوري", null, null, null, null, Now), Ct)).Id;
+    }
+
+    [Fact]
+    public async Task Fixtures_are_saved_with_their_matches_and_read_back_in_order()
+    {
+        var id = await AddTournamentAsync();
+        var plan = FixtureGenerator.Generate([1, 2, 3, 4, 5, 6, 7, 8], new FixtureOptions(FixtureFormats.GroupsKnockout, GroupCount: 2, Advancing: 2));
+        await using (var context = _database.For("acme"))
+            await new EfRepository<Stage>(context).AddRangeAsync(plan.Select(p => Stage.From(id, p)), Ct);
+
+        await using var read = _database.For("acme");
+        var stages = await new EfRepository<Stage>(read).ListAsync(new StagesReadSpec(id), Ct);
+
+        stages.Select(s => s.Kind).ShouldBe([FixtureFormats.GroupsKnockout, FixtureFormats.Knockout]);
+        stages[0].Matches.Count.ShouldBe(12);
+        stages[1].Matches.Single(m => m.Round == 1 && m.Number == 1).HomeSource.ShouldBe("group:A:1");
+        (await new EfRepository<Stage>(read).AnyAsync(new AnyStageSpec(id), Ct)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Replacing_a_plan_removes_the_old_matches_and_deleting_the_tournament_removes_the_stages()
+    {
+        var id = await AddTournamentAsync();
+        await using (var context = _database.For("acme"))
+            await new EfRepository<Stage>(context).AddRangeAsync(FixtureGenerator.Generate([1, 2, 3, 4], new FixtureOptions(FixtureFormats.League)).Select(p => Stage.From(id, p)), Ct);
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Stage>(context);
+            await repo.DeleteRangeAsync(await repo.ListAsync(new StagesOfSpec(id), Ct), Ct);
+            await repo.AddRangeAsync(FixtureGenerator.Generate([1, 2], new FixtureOptions(FixtureFormats.Knockout)).Select(p => Stage.From(id, p)), Ct);
+        }
+
+        await using (var read = _database.For("acme"))
+        {
+            var stages = await new EfRepository<Stage>(read).ListAsync(new StagesReadSpec(id), Ct);
+            stages.Single().Kind.ShouldBe(FixtureFormats.Knockout);
+            stages.Single().Matches.Count.ShouldBe(1);
+        }
+
+        await using (var context = _database.For("acme"))
+        {
+            var tournaments = new EfRepository<Competition>(context);
+            await tournaments.DeleteAsync((await tournaments.GetByIdAsync(id, Ct))!, Ct);
+        }
+        await using var after = _database.For("acme");
+        (await new EfRepository<Stage>(after).AnyAsync(new AnyStageSpec(id), Ct)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Fixtures_belong_to_their_tenant()
+    {
+        var id = await AddTournamentAsync();
+        await using (var context = _database.For("acme"))
+            await new EfRepository<Stage>(context).AddRangeAsync(FixtureGenerator.Generate([1, 2], new FixtureOptions(FixtureFormats.League)).Select(p => Stage.From(id, p)), Ct);
+
+        await using var other = _database.For("globex");
+        (await new EfRepository<Stage>(other).AnyAsync(new AnyStageSpec(id), Ct)).ShouldBeFalse();
     }
 }
