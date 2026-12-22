@@ -76,6 +76,9 @@ public sealed class Competition : AggregateRoot<int>, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>The fixtures were planned or cleared: counts as a change, so readers reload.</summary>
+    public void FixturesChanged(DateTimeOffset now) => Touch(now);
+
     private void Touch(DateTimeOffset now)
     {
         UpdatedAt = now;

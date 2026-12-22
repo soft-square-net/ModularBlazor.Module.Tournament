@@ -2,6 +2,7 @@ using Ardalis.Specification;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 using soft.square.net.WebApi.Modules.Tournament.UseCases;
 using soft.square.net.WebApi.Modules.Tournament.UseCases.Teams;
@@ -16,6 +17,7 @@ public class Handlers
     private readonly IReadRepository<Team> _teamReader = Substitute.For<IReadRepository<Team>>();
     private readonly IRepository<Competition> _tournaments = Substitute.For<IRepository<Competition>>();
     private readonly IReadRepository<Competition> _tournamentReader = Substitute.For<IReadRepository<Competition>>();
+    private readonly IReadRepository<Stage> _stages = Substitute.For<IReadRepository<Stage>>();
     private readonly IAccessScopes _access = Substitute.For<IAccessScopes>();
     private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
     private readonly TestClock _clock = new();
@@ -168,7 +170,7 @@ public class Handlers
         StoredTournament();
         _teamReader.FirstOrDefaultAsync(Arg.Any<ISpecification<Team>>(), Arg.Any<CancellationToken>()).Returns((Team?)null);
 
-        var result = await new AddParticipantHandler(_tournaments, _teamReader, _clock).Handle(new AddParticipantCommand(1, 0, 5), Ct);
+        var result = await new AddParticipantHandler(_tournaments, _teamReader, _stages, _clock).Handle(new AddParticipantCommand(1, 0, 5), Ct);
 
         result.Status.ShouldBe(ResultStatus.NotFound);
     }

@@ -571,10 +571,290 @@
           }
         }
       }
+    },
+    "/api/tournament/tournaments/{id}/fixtures": {
+      "get": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "The saved fixtures of a tournament.",
+        "operationId": "Tournament_GetFixtures",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixturePlanDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Plans fixtures and saves them as the draft, replacing an earlier plan.",
+        "operationId": "Tournament_SaveFixtures",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFixtures"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixturePlanDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_ClearFixtures",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/tournament/tournaments/{id}/fixtures/preview": {
+      "post": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Plans fixtures for the tournament's teams without saving.",
+        "operationId": "Tournament_PreviewFixtures",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixtureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixturePlanDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "FixturePlanDto": {
+        "required": [
+          "tournamentId",
+          "saved",
+          "stages",
+          "teams"
+        ],
+        "type": "object",
+        "properties": {
+          "tournamentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageDto"
+            }
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParticipantNameDto"
+            }
+          }
+        }
+      },
+      "FixtureRequest": {
+        "required": [
+          "format"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "legs": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
+          },
+          "groupCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 2
+          },
+          "advancing": {
+            "type": "integer",
+            "format": "int32",
+            "default": 2
+          },
+          "shuffleSeed": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "MatchDto": {
+        "required": [
+          "round",
+          "number",
+          "tie",
+          "leg",
+          "group",
+          "homeTeamId",
+          "awayTeamId",
+          "homeSource",
+          "awaySource",
+          "isBye"
+        ],
+        "type": "object",
+        "properties": {
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tie": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leg": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "homeTeamId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "awayTeamId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "homeSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "awaySource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isBye": {
+            "type": "boolean"
+          }
+        }
+      },
       "NewParticipant": {
         "required": [
           "version",
@@ -682,6 +962,30 @@
           }
         }
       },
+      "ParticipantNameDto": {
+        "required": [
+          "teamId",
+          "nameAr",
+          "nameEn",
+          "shortName"
+        ],
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          }
+        }
+      },
       "ResultPageOfTeamDto": {
         "required": [
           "items",
@@ -740,6 +1044,22 @@
           }
         }
       },
+      "SaveFixtures": {
+        "required": [
+          "version",
+          "request"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "request": {
+            "$ref": "#/components/schemas/FixtureRequest"
+          }
+        }
+      },
       "SportDto": {
         "required": [
           "key",
@@ -779,6 +1099,39 @@
           },
           "hasPenalties": {
             "type": "boolean"
+          }
+        }
+      },
+      "StageDto": {
+        "required": [
+          "kind",
+          "order",
+          "legs",
+          "rounds",
+          "matches"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "legs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rounds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchDto"
+            }
           }
         }
       },

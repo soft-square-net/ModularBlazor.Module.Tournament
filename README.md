@@ -5,8 +5,9 @@ Tournaments of any sport, football (soccer) first: a runtime module of the
 [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture) layers, generated from the
 `platform-module-ca` template. Arabic and English, right-to-left and left-to-right, everywhere.
 
-> **Status: phase T1 (model and admin).** Teams and tournaments, with each tournament's participants, a sport profile
-> and publishing. Fixtures, results, standings, the public site and widgets come in T2 to T7. Design:
+> **Status: phase T2 (fixture generation).** Teams and tournaments (T1), and now fixtures: league, knockout and
+> groups-then-knockout, planned by pure generators, previewed and saved as a draft. Results, standings, the public
+> site and widgets come in T3 to T7. Design:
 > `tournament-module-design.md` in the shared workspace.
 
 ## Layout
@@ -62,6 +63,32 @@ token's tenant). The setting `Tournament:MaxPageSize` (default 100) caps the pag
 | `POST /tournaments/{id}/teams` `{ version, teamId }` | `tournament.manage` | add a participant |
 | `DELETE /tournaments/{id}/teams/{teamId}?version=` | `tournament.manage` | remove one; refused while published |
 | `POST /tournaments/{id}/publish`, `/unpublish` `{ version }` | `tournament.manage` | publish needs 2 or more teams |
+
+## Fixtures (T2)
+
+`Core/Fixtures/FixtureGenerator.cs` plans fixtures from the teams in seed order (the order they were added; an optional
+shuffle number gives a repeatable random draw). No database, so every rule is property-tested for 2 to 33 teams:
+
+- **League**: the circle method. Everyone plays everyone once per leg, nobody twice in a round, home and away stay within
+  2 of each other; `legs: 2` repeats the pairings with sides swapped.
+- **Knockout**: a bracket in standard seed order (seeds 1 and 2 only meet in the final), byes for the best seeds when the
+  count isn't a power of two, one or two legs per tie, the final always one match. Later rounds say `winner:<tie>`.
+- **Groups, then knockout**: a snake draw into groups, a round robin in each, then a bracket seeded rank by rank
+  (`group:A:1`, `group:B:1`, ..., `group:A:2`, ...) so a group's teams don't meet again in the first round.
+
+The plan is saved as `stages` and `matches` (the matches carry a team or a source until earlier matches decide it).
+Saving replaces the earlier plan, and is refused while the tournament is published; while fixtures exist the
+participants can't change. Results, and the teams that fill the `winner:`/`group:` slots, arrive in T3.
+
+| Route | Permission | What it does |
+|---|---|---|
+| `GET /tournaments/{id}/fixtures` | `tournament.read` | the saved plan, with the teams' names |
+| `POST /tournaments/{id}/fixtures/preview` `{ format, legs, groupCount, advancing, shuffleSeed }` | `tournament.read` | plans without saving |
+| `PUT /tournaments/{id}/fixtures` `{ version, request }` | `tournament.manage` | plans and saves as the draft; 409 if stale or published |
+| `DELETE /tournaments/{id}/fixtures?version=` | `tournament.manage` | clears the plan |
+
+In the Blazor client the **Fixtures** button on a tournament opens `/tournament/fixtures/{id}`: pick the format, preview,
+save. The drawn bracket comes with the public pages (T5).
 
 In the Blazor client the **Tournaments** menu entry opens the tournaments page (`/tournament`): a list, a form
 (names, sport, dates), the participants and publish / unpublish. **Teams** (`/tournament/teams`) lists, searches, adds,
