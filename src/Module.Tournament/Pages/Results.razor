@@ -102,6 +102,7 @@
                 var edit = EditOf(match);
                 var playable = !match.IsBye && match.HomeTeamId is not null && match.AwayTeamId is not null;
                 <li data-match="@match.Number">
+                  @if (match.HomeSource?.StartsWith("loser:", StringComparison.Ordinal) == true) { <strong class="mn-third">@L["Third place"]</strong> }
                   <span class="mn-muted">#@match.Number</span>
                   <span dir="auto">@Side(match.HomeTeamId, match.HomeSource)</span>
                   @if (match.IsBye)
@@ -317,6 +318,7 @@
     return parts switch
     {
       ["winner", var tie] => L["Winner of tie {0}", tie],
+      ["loser", var tie] => L["Loser of tie {0}", tie],
       ["group", var group, var place] => L["Group {0}, place {1}", group, place],
       _ => "?",
     };

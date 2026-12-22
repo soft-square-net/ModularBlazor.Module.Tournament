@@ -93,6 +93,20 @@ public class PublicTests
     }
 
     [Fact]
+    public async Task A_third_place_match_is_labelled_in_both_languages()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.Knockout, ThirdPlace: true));
+
+        var en = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Sections["bracket"];
+        var ar = (await Page.Handle(new GetPublicTournamentQuery(1, "ar"), Ct)).Value.Sections["bracket"];
+
+        en.ShouldContain("<span class=\"match-third\">Third place</span>");
+        en.ShouldContain("Loser of tie 1");
+        ar.ShouldContain("المركز الثالث");
+        ar.ShouldContain("الخاسر من المواجهة 1");
+    }
+
+    [Fact]
     public async Task Groups_then_knockout_has_all_four_sections()
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.GroupsKnockout, GroupCount: 2, Advancing: 2), teams: 8);

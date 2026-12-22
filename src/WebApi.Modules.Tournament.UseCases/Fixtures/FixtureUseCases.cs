@@ -24,9 +24,9 @@ public sealed record FixturePlanDto(int TournamentId, bool Saved, IReadOnlyList<
 public sealed record ParticipantNameDto(int TeamId, string NameAr, string NameEn, string ShortName);
 
 /// <summary>What the user asks for: the format and its settings, and optionally a shuffle number (the same number gives the same draw).</summary>
-public sealed record FixtureRequest(string Format, int Legs = 1, int GroupCount = 2, int Advancing = 2, int? ShuffleSeed = null)
+public sealed record FixtureRequest(string Format, int Legs = 1, int GroupCount = 2, int Advancing = 2, int? ShuffleSeed = null, bool ThirdPlace = false)
 {
-    internal FixtureOptions ToOptions() => new(Format, Legs, GroupCount, Advancing, ShuffleSeed);
+    internal FixtureOptions ToOptions() => new(Format, Legs, GroupCount, Advancing, ShuffleSeed, ThirdPlace);
 }
 
 public static class FixturePlans

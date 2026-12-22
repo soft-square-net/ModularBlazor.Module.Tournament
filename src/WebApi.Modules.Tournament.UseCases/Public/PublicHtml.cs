@@ -25,7 +25,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["teams"] = "الفرق", ["standings"] = "الترتيب", ["fixtures"] = "المباريات", ["bracket"] = "خروج المغلوب", ["table"] = "الجدول",
         ["team"] = "الفريق", ["P"] = "لعب", ["W"] = "فاز", ["D"] = "تعادل", ["L"] = "خسر", ["GF"] = "له", ["GA"] = "عليه", ["GD"] = "الفارق", ["Pts"] = "نقاط",
         ["group"] = "المجموعة {0}", ["round"] = "الجولة {0}", ["final"] = "النهائي", ["semi"] = "نصف النهائي", ["quarter"] = "ربع النهائي", ["roundof"] = "دور الـ{0}",
-        ["vs"] = "ضد", ["bye"] = "يتأهل مباشرة", ["winner"] = "الفائز من المواجهة {0}", ["groupplace"] = "المجموعة {0}، المركز {1}", ["pens"] = "ركلات الترجيح",
+        ["vs"] = "ضد", ["bye"] = "يتأهل مباشرة", ["winner"] = "الفائز من المواجهة {0}", ["loser"] = "الخاسر من المواجهة {0}", ["third"] = "المركز الثالث", ["groupplace"] = "المجموعة {0}، المركز {1}", ["pens"] = "ركلات الترجيح",
         ["leg"] = "المباراة {0}", ["report"] = "تقرير المباراة", ["matches"] = "مباريات الفريق", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
         ["scorers"] = "الهدافون", ["player"] = "اللاعب", ["goals"] = "الأهداف", ["assists"] = "الحاسمة",
     };
@@ -35,7 +35,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["teams"] = "Teams", ["standings"] = "Standings", ["fixtures"] = "Fixtures", ["bracket"] = "Knockout", ["table"] = "Table",
         ["team"] = "Team", ["P"] = "P", ["W"] = "W", ["D"] = "D", ["L"] = "L", ["GF"] = "GF", ["GA"] = "GA", ["GD"] = "GD", ["Pts"] = "Pts",
         ["group"] = "Group {0}", ["round"] = "Round {0}", ["final"] = "Final", ["semi"] = "Semi-finals", ["quarter"] = "Quarter-finals", ["roundof"] = "Round of {0}",
-        ["vs"] = "vs", ["bye"] = "Bye: goes through", ["winner"] = "Winner of tie {0}", ["groupplace"] = "Group {0}, place {1}", ["pens"] = "pens",
+        ["vs"] = "vs", ["bye"] = "Bye: goes through", ["winner"] = "Winner of tie {0}", ["loser"] = "Loser of tie {0}", ["third"] = "Third place", ["groupplace"] = "Group {0}, place {1}", ["pens"] = "pens",
         ["leg"] = "Leg {0}", ["report"] = "Match report", ["matches"] = "Team matches", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
         ["scorers"] = "Top scorers", ["player"] = "Player", ["goals"] = "Goals", ["assists"] = "Assists",
     };
@@ -67,6 +67,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         return parts switch
         {
             ["winner", var tie] => E(T("winner", tie)),
+            ["loser", var tie] => E(T("loser", tie)),
             ["group", var group, var place] => E(T("groupplace", group, place)),
             _ => "?",
         };
@@ -163,7 +164,9 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
 
     private string MatchItem(StageDto stage, MatchDto m)
     {
-        var sb = new StringBuilder($"<li class=\"tournament-match\" data-match=\"{m.Number}\"><span class=\"match-home\">{Side(m.HomeTeamId, m.HomeSource)}</span> ");
+        var sb = new StringBuilder($"<li class=\"tournament-match\" data-match=\"{m.Number}\">");
+        if (m.HomeSource?.StartsWith("loser:", StringComparison.Ordinal) == true) sb.Append($"<span class=\"match-third\">{E(T("third"))}</span> ");
+        sb.Append($"<span class=\"match-home\">{Side(m.HomeTeamId, m.HomeSource)}</span> ");
         if (m.IsBye) return sb.Append($"<span class=\"match-bye\">{E(T("bye"))}</span></li>").ToString();
         if (m.HomeScore is int h && m.AwayScore is int a)
         {
