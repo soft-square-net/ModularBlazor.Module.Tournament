@@ -34,5 +34,21 @@ public sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         match.HasIndex(m => new { m.StageId, m.Number }).IsUnique();
         match.Property(m => m.Version).IsConcurrencyToken();
         match.HasIndex(m => m.TournamentId);
+        match.HasMany(m => m.Events).WithOne().HasForeignKey(e => e.MatchId).OnDelete(DeleteBehavior.Cascade);
+        match.Navigation(m => m.Events).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class MatchEventConfiguration : IEntityTypeConfiguration<MatchEvent>
+{
+    public void Configure(EntityTypeBuilder<MatchEvent> e)
+    {
+        e.ToTable("match_events");
+        e.HasKey(x => x.Id);
+        e.Property(x => x.Kind).HasMaxLength(16);
+        e.Property(x => x.Player).HasMaxLength(MatchEvent.MaxPlayerLength);
+        e.Property(x => x.Assist).HasMaxLength(MatchEvent.MaxPlayerLength);
+        e.HasIndex(x => x.MatchId);
+        e.HasIndex(x => x.TournamentId);
     }
 }

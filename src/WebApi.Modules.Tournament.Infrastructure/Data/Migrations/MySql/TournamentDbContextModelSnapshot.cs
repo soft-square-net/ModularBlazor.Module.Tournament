@@ -255,6 +255,54 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.ToTable("tournament_matches", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.MatchEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Assist")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Minute")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Player")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("TournamentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TournamentId");
+
+                    b.ToTable("tournament_match_events", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.Stage", b =>
                 {
                     b.Property<int>("Id")
@@ -361,6 +409,15 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.MatchEvent", b =>
+                {
+                    b.HasOne("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.Match", null)
+                        .WithMany("Events")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.Stage", b =>
                 {
                     b.HasOne("soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.Competition", null)
@@ -373,6 +430,11 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.Competition", b =>
                 {
                     b.Navigation("Teams");
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.Match", b =>
+                {
+                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.Stage", b =>

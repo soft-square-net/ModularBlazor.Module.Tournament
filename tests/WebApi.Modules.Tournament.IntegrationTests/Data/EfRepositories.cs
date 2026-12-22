@@ -229,4 +229,41 @@ public sealed class EfRepositories : IDisposable
         await new EfRepository<Stage>(a).UpdateAsync(stageA, Ct);
         await Should.ThrowAsync<DbUpdateConcurrencyException>(async () => await new EfRepository<Stage>(b).UpdateAsync(stageB, Ct));
     }
+
+    [Fact]
+    public async Task Goals_and_cards_are_stored_with_their_match_and_leave_with_it()
+    {
+        var id = await AddTournamentAsync();
+        await using (var context = _database.For("acme"))
+            await new EfRepository<Stage>(context).AddRangeAsync(FixtureGenerator.Generate([1, 2, 3, 4], new FixtureOptions(FixtureFormats.League)).Select(p => Stage.From(id, p)), Ct);
+
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Stage>(context);
+            var stage = (await repo.ListAsync(new StagesOfSpec(id), Ct)).Single();
+            var match = stage.Matches.First();
+            match.RecordResult(2, 0, null, null, Now);
+            match.SetEvents([new MatchEvent("goal", match.HomeTeamId!.Value, 70, "لاعب", "Sami"), new MatchEvent("yellow", match.AwayTeamId!.Value, 12, "Omar", null)]);
+            await repo.UpdateAsync(stage, Ct);
+        }
+
+        await using (var read = _database.For("acme"))
+        {
+            var stage = (await new EfRepository<Stage>(read).ListAsync(new StagesReadSpec(id), Ct)).Single();
+            var events = stage.Matches.First().Events;
+            events.Select(e => (e.Kind, e.Minute, e.Player)).ShouldBe([("yellow", 12, "Omar"), ("goal", 70, "لاعب")]);
+            events.ShouldAllBe(e => e.TenantId == "acme" && e.TournamentId == id);
+        }
+
+        await using (var context = _database.For("acme"))
+        {
+            var repo = new EfRepository<Stage>(context);
+            var stage = (await repo.ListAsync(new StagesOfSpec(id), Ct)).Single();
+            stage.Matches.First().ClearResult();
+            await repo.UpdateAsync(stage, Ct);
+        }
+
+        await using (var read = _database.For("acme"))
+            (await new EfRepository<Stage>(read).ListAsync(new StagesReadSpec(id), Ct)).Single().Matches.First().Events.ShouldBeEmpty();
+    }
 }

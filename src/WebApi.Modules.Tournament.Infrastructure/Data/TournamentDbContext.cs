@@ -28,6 +28,7 @@ public sealed class TournamentDbContext(DbContextOptions<TournamentDbContext> op
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<Stage> Stages => Set<Stage>();
     public DbSet<Match> Matches => Set<Match>();
+    public DbSet<MatchEvent> MatchEvents => Set<MatchEvent>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

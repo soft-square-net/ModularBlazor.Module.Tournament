@@ -108,7 +108,23 @@ second. Entering results needs `tournament.score`; each match has its own `versi
 | `PUT /tournaments/{id}/matches/{matchId}/result` `{ version, homeScore, awayScore, homePenalties, awayPenalties }` | `tournament.score` | records or corrects; returns the updated fixtures |
 | `DELETE /tournaments/{id}/matches/{matchId}/result?version=` | `tournament.score` | takes it back (and drops the match's report link); returns the updated fixtures |
 | `PUT /tournaments/{id}/matches/{matchId}/report` `{ version, publicId }` | `tournament.score` | links the Content post with that public id as the match's report, or unlinks it (`publicId` null or empty); a match needs a result first (409); an id is letters, digits, `-` and `_`, 64 at most (400); returns the updated fixtures |
+| `PUT /tournaments/{id}/matches/{matchId}/events` `{ version, events: [{ kind, teamId, minute, player, assist }] }` | `tournament.score` | replaces the goals and cards of a finished match (see below); returns the updated fixtures |
+| `GET /tournaments/{id}/scorers` | `tournament.read` | top scorers and the discipline table: `{ scorers: [{ rank, player, teamId, goals, penalties, assists }], discipline: [{ player, teamId, yellow, red }], teams }` |
 | `GET /tournaments/{id}/standings` | `tournament.read` | one table for a league, one per group; knockout stages have none |
+
+### Goals and cards
+
+A finished match may list its events: `kind` is `goal`, `penalty`, `own-goal`, `yellow` or `red`; `teamId` is the team of the player
+(one of the match's two); `minute` 1–150; `player` and the optional `assist` (only on a plain `goal`, and not the scorer) are free
+names of at most 80 characters, since the module keeps no squads. The list is saved as a whole with the match `version` (409 if it
+moved). Rules (400): the match needs a result; at most 100 events; the goals credited to a side (an own goal credits the other side)
+cannot exceed its score, and correcting a score below the goals already listed is refused. Fewer goals than the score are fine.
+Clearing the result clears its events. Each save sends `tournament.match-events-changed.v1`.
+
+Top scorers group players by team and name (ignoring case), rank with ties, count penalties as goals and leave own goals out; the
+discipline table orders reds, then yellows. The Results page shows the top ten and links each finished match to the page
+`/tournament/results/{id}/events/{matchId}` where the rows are edited. The public tournament page gets a `scorers` section when a
+goal exists, and the widget route accepts `kind=scorers` (with `limit` and an optional `teamId`).
 
 ## Publishing and the public API (T4)
 
@@ -123,7 +139,7 @@ its fixtures and every result.
 | `GET /public/tournaments?lang=&page=&pageSize=` | the published tournaments, newest first: id, name in the language, sport, dates, team count |
 | `GET /public/tournaments/{id}?lang=&digits=` | `{ name, sport, startsOn, endsOn, stamp, sections }` with `sections` = finished HTML by name: `teams`, `standings` (a table per group), `fixtures` (league and group rounds), `bracket` (the knockout rounds); only sections with something to show |
 | `GET /public/tournaments/{id}/teams/{teamId}?lang=&digits=` | one team's place in its table and its matches, as HTML |
-| `GET /public/tournaments/{id}/widgets/{standings\|next}?lang=&limit=&team=&digits=` | `{ html, stamp }` for Module.Widgets: the top `limit` rows of each table (1 to 20), or the next `limit` matches not yet played, of one team when `team` is given; 404 when there is nothing to show |
+| `GET /public/tournaments/{id}/widgets/{standings\|next\|scorers}?lang=&limit=&team=&digits=` | `{ html, stamp }` for Module.Widgets: the top `limit` rows of each table (1 to 20), or the next `limit` matches not yet played, or the top scorers (`scorers`), of one team when `team` is given; 404 when there is nothing to show |
 
 The HTML follows the Widgets convention: every value HTML-encoded, no script, no `style`, no event handlers, no links; names
 inside `<bdi>` so Arabic and English names keep their direction in either page; semantic `<table>` with `scope`;

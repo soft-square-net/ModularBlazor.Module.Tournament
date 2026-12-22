@@ -104,7 +104,17 @@ public sealed class FakeApi : HttpMessageHandler
             { "rank": 4, "teamId": 4, "played": 1, "won": 0, "drawn": 0, "lost": 1, "goalsFor": 1, "goalsAgainst": 2, "goalDifference": -1, "points": 0 } ] } ] }
         """;
 
+    private static readonly string Scorers = "{ \"tournamentId\": 8, " + Teams4 + """
+        , "scorers": [ { "rank": 1, "player": "Ali", "teamId": 1, "goals": 2, "penalties": 1, "assists": 0 }, { "rank": 2, "player": "Omar", "teamId": 4, "goals": 1, "penalties": 0, "assists": 1 } ],
+          "discipline": [ { "player": "Omar", "teamId": 4, "yellow": 1, "red": 0 } ] }
+        """;
+
+    private const string EventsOfMatch11 = "\"events\": [ { \"kind\": \"goal\", \"teamId\": 1, \"minute\": 12, \"player\": \"Ali\", \"assist\": \"Sami\" }, { \"kind\": \"yellow\", \"teamId\": 4, \"minute\": 33, \"player\": \"Omar\" } ],";
+
     public string? LastBody { get; private set; }
+
+    /// <summary>When set, match 11 is served with a goal and a card listed.</summary>
+    public bool EventsListed { get; set; }
 
     /// <summary>When set, match 11 is served with this report linked.</summary>
     public string? ReportOfMatch11 { get; set; }
@@ -120,7 +130,12 @@ public sealed class FakeApi : HttpMessageHandler
         var path = request.RequestUri!.PathAndQuery;
         Calls.Add((request.Method.Method, path));
         if (path == "/api/tournament/tournaments/8/fixtures")
-            return Json(ReportOfMatch11 is null ? SavedPlan : SavedPlan.Replace("\"id\": 11, \"version\": 1,", $"\"id\": 11, \"version\": 1, \"reportPublicId\": \"{ReportOfMatch11}\","));
+        {
+            var plan = ReportOfMatch11 is null ? SavedPlan : SavedPlan.Replace("\"id\": 11, \"version\": 1,", $"\"id\": 11, \"version\": 1, \"reportPublicId\": \"{ReportOfMatch11}\",");
+            return Json(EventsListed ? plan.Replace("\"id\": 11, \"version\": 1,", "\"id\": 11, \"version\": 1, " + EventsOfMatch11) : plan);
+        }
+        if (path == "/api/tournament/tournaments/8/scorers") return Json(Scorers);
+        if (path == "/api/tournament/tournaments/8/matches/11/events" && request.Method == HttpMethod.Put) return Json(SavedPlan);
         if (path == "/api/tournament/tournaments/8/standings") return Json(Standings);
         if (path == "/api/tournament/tournaments/8/matches/12/result" && request.Method == HttpMethod.Put) return Json(SavedPlan);
         if (path == "/api/tournament/tournaments/8/matches/11/report" && request.Method == HttpMethod.Put) return Json(SavedPlan);

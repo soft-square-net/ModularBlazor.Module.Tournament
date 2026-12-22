@@ -27,6 +27,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["group"] = "المجموعة {0}", ["round"] = "الجولة {0}", ["final"] = "النهائي", ["semi"] = "نصف النهائي", ["quarter"] = "ربع النهائي", ["roundof"] = "دور الـ{0}",
         ["vs"] = "ضد", ["bye"] = "يتأهل مباشرة", ["winner"] = "الفائز من المواجهة {0}", ["groupplace"] = "المجموعة {0}، المركز {1}", ["pens"] = "ركلات الترجيح",
         ["leg"] = "المباراة {0}", ["report"] = "تقرير المباراة", ["matches"] = "مباريات الفريق", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
+        ["scorers"] = "الهدافون", ["player"] = "اللاعب", ["goals"] = "الأهداف", ["assists"] = "الحاسمة",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -36,6 +37,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["group"] = "Group {0}", ["round"] = "Round {0}", ["final"] = "Final", ["semi"] = "Semi-finals", ["quarter"] = "Quarter-finals", ["roundof"] = "Round of {0}",
         ["vs"] = "vs", ["bye"] = "Bye: goes through", ["winner"] = "Winner of tie {0}", ["groupplace"] = "Group {0}, place {1}", ["pens"] = "pens",
         ["leg"] = "Leg {0}", ["report"] = "Match report", ["matches"] = "Team matches", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
+        ["scorers"] = "Top scorers", ["player"] = "Player", ["goals"] = "Goals", ["assists"] = "Assists",
     };
 
     public string T(string key, params object[] args) => string.Format(CultureInfo.InvariantCulture, (_arabic ? Ar : En)[key], args.Select(a => (object)Num(a)).ToArray());
@@ -94,6 +96,16 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
             sb.Append("</tbody></table>");
         }
         return sb.Append("</section>").ToString();
+    }
+
+    /// <summary>The top scorers table (the first <paramref name="limit"/> rows when given).</summary>
+    public string Scorers(IReadOnlyList<ScorerRowDto> scorers, int? limit = null, bool heading = true)
+    {
+        var sb = new StringBuilder($"<section class=\"tournament-scorers\" data-section=\"scorers\">{(heading ? $"<h2>{E(T("scorers"))}</h2>" : "")}");
+        sb.Append($"<table class=\"tournament-table\"><thead><tr><th scope=\"col\">#</th><th scope=\"col\">{E(T("player"))}</th><th scope=\"col\">{E(T("team"))}</th><th scope=\"col\">{E(T("goals"))}</th><th scope=\"col\">{E(T("assists"))}</th></tr></thead><tbody>");
+        foreach (var r in limit is { } n ? scorers.Take(n) : scorers)
+            sb.Append($"<tr data-team=\"{r.TeamId}\"><td>{Num(r.Rank)}</td><th scope=\"row\"><bdi>{E(r.Player)}</bdi></th><td><bdi>{E(TeamName(r.TeamId))}</bdi></td><td><strong>{Num(r.Goals)}</strong></td><td>{Num(r.Assists)}</td></tr>");
+        return sb.Append("</tbody></table></section>").ToString();
     }
 
     public string Fixtures(IEnumerable<StageDto> stages)

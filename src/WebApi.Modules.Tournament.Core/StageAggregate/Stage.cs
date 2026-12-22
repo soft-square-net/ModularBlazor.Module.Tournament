@@ -90,6 +90,23 @@ public sealed class Match : ITenantOwned
 
     public bool HasResult => HomeScore is not null && AwayScore is not null;
 
+    private readonly List<MatchEvent> _events = [];
+
+    /// <summary>The goals and cards of the match, in minute order. Only a finished match has any.</summary>
+    public IReadOnlyList<MatchEvent> Events => _events;
+
+    /// <summary>Replaces the goals and cards. The rules are checked by <see cref="EventRules"/> before this.</summary>
+    public void SetEvents(IEnumerable<MatchEvent> events)
+    {
+        _events.Clear();
+        foreach (var e in events.OrderBy(e => e.Minute).ThenBy(e => e.Kind, StringComparer.Ordinal))
+        {
+            e.Place(TournamentId);
+            _events.Add(e);
+        }
+        Version++;
+    }
+
     /// <summary>Records (or corrects) the result. The rules of the result are checked by <see cref="ResultRules"/> before this.</summary>
     public void RecordResult(int homeScore, int awayScore, int? homePenalties, int? awayPenalties, DateTimeOffset now)
     {
@@ -120,6 +137,7 @@ public sealed class Match : ITenantOwned
         HomeScore = AwayScore = HomePenalties = AwayPenalties = null;
         PlayedAt = null;
         ReportPublicId = null;
+        _events.Clear();
         Version++;
     }
 

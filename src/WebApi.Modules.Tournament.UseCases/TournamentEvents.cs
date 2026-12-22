@@ -32,6 +32,9 @@ public static class TournamentEvents
     /// <summary>Published when a match result is taken back.</summary>
     public const string ResultCleared = "tournament.result-cleared.v1";
 
+    /// <summary>Published when the goals and cards of a match are replaced, in the same save.</summary>
+    public const string MatchEventsChanged = "tournament.match-events-changed.v1";
+
     /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>): none yet.</summary>
     public static IReadOnlyList<string> Subscriptions { get; } = [];
 

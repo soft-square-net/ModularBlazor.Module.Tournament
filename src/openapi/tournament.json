@@ -963,6 +963,92 @@
         }
       }
     },
+    "/api/tournament/tournaments/{id}/matches/{matchId}/events": {
+      "put": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Replaces the goals and cards of a finished match; returns the updated fixtures.",
+        "operationId": "Tournament_SetMatchEvents",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchEvents"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixturePlanDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tournament/tournaments/{id}/scorers": {
+      "get": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "The top scorers and the cards of a tournament.",
+        "operationId": "Tournament_GetScorers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorersDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/public/tournaments": {
       "get": {
         "tags": [
@@ -1063,7 +1149,7 @@
         "tags": [
           "Public"
         ],
-        "summary": "A fragment for a widget of the public site: the top rows of the standings, or the next matches.",
+        "summary": "A fragment for a widget of the public site: the top rows of the standings, the next matches, or the top scorers.",
         "operationId": "Tournament_PublicWidget",
         "parameters": [
           {
@@ -1228,6 +1314,32 @@
   },
   "components": {
     "schemas": {
+      "DisciplineRowDto": {
+        "required": [
+          "player",
+          "teamId",
+          "yellow",
+          "red"
+        ],
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "yellow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "red": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "FixturePlanDto": {
         "required": [
           "tournamentId",
@@ -1407,6 +1519,65 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "events": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MatchEventDto"
+            }
+          }
+        }
+      },
+      "MatchEventDto": {
+        "required": [
+          "kind",
+          "teamId",
+          "minute",
+          "player"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minute": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "player": {
+            "type": "string"
+          },
+          "assist": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MatchEvents": {
+        "required": [
+          "version",
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchEventDto"
+            }
           }
         }
       },
@@ -1969,6 +2140,75 @@
           },
           "request": {
             "$ref": "#/components/schemas/FixtureRequest"
+          }
+        }
+      },
+      "ScorerRowDto": {
+        "required": [
+          "rank",
+          "player",
+          "teamId",
+          "goals",
+          "penalties",
+          "assists"
+        ],
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "player": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "goals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "penalties": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assists": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ScorersDto": {
+        "required": [
+          "tournamentId",
+          "scorers",
+          "discipline",
+          "teams"
+        ],
+        "type": "object",
+        "properties": {
+          "tournamentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scorers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScorerRowDto"
+            }
+          },
+          "discipline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisciplineRowDto"
+            }
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParticipantNameDto"
+            }
           }
         }
       },

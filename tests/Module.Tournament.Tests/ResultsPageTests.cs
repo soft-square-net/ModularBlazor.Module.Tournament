@@ -100,6 +100,20 @@ public sealed class ResultsPageTests : TournamentTestContext
     }
 
     [Fact]
+    public void The_top_scorers_are_listed_and_a_finished_match_links_to_its_goals_and_cards()
+    {
+        var cut = Loaded();
+
+        Api.Calls.ShouldContain(("GET", "/api/tournament/tournaments/8/scorers"));
+        var rows = cut.FindAll("[data-table=scorers] tbody tr");
+        rows.Count.ShouldBe(2);
+        rows[0].TextContent.ShouldContain("Ali");
+        rows[0].TextContent.ShouldContain("Al Ahly");
+        cut.Find("li[data-match='1'] a.mn-events-link").GetAttribute("href").ShouldBe("tournament/results/8/events/11");
+        cut.FindAll("li[data-match='2'] a.mn-events-link").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void An_open_match_has_no_report_field()
     {
         Loaded().Find("li[data-match='2']").QuerySelectorAll("input.mn-report-id").Length.ShouldBe(0);
