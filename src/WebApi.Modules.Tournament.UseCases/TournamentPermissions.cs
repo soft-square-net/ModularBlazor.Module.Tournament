@@ -7,11 +7,15 @@ namespace soft.square.net.WebApi.Modules.Tournament.UseCases;
 public static class TournamentPermissions
 {
     public const string Read = "tournament.read";
-    public const string Write = "tournament.write";
+    /// <summary>Build tournaments and teams, and publish.</summary>
+    public const string Manage = "tournament.manage";
+    /// <summary>Enter and correct results (used from phase T3).</summary>
+    public const string Score = "tournament.score";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
-        new(Read, "Read and search notes."),
-        new(Write, "Create, edit and delete notes.")
+        new(Read, "Read tournaments and teams."),
+        new(Manage, "Create and edit tournaments and teams, choose the participants, publish and unpublish."),
+        new(Score, "Enter and correct match results.")
     ];
 }

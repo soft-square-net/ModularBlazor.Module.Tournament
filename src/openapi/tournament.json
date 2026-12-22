@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Tournament",
-    "description": "Tournament: notes per tenant (the template's example; replace with the module's own features).",
+    "description": "Tournaments of any sport, football first: teams, tournaments and their participants; fixtures, results and standings follow.",
     "version": "0.1.0"
   },
   "servers": [
@@ -11,87 +11,17 @@
     }
   ],
   "paths": {
-    "/api/tournament/notes": {
+    "/api/tournament/teams": {
       "get": {
         "tags": [
-          "Notes"
+          "Teams"
         ],
-        "summary": "One page of notes, newest first.",
-        "operationId": "Tournament_ListNotes",
+        "summary": "One page of teams by Arabic name, optionally filtered by a text in a name.",
+        "operationId": "Tournament_ListTeams",
         "parameters": [
           {
-            "name": "page",
+            "name": "search",
             "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotePage"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Notes"
-        ],
-        "operationId": "Tournament_CreateNote",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewNote"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/tournament/notes/search": {
-      "get": {
-        "tags": [
-          "Notes"
-        ],
-        "summary": "Notes whose title or body contains the text (at least 2 characters), ignoring case.",
-        "operationId": "Tournament_SearchNotes",
-        "parameters": [
-          {
-            "name": "text",
-            "in": "query",
-            "required": true,
             "schema": {
               "type": "string"
             }
@@ -121,7 +51,35 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotePage"
+                  "$ref": "#/components/schemas/ResultPageOfTeamDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Teams"
+        ],
+        "operationId": "Tournament_CreateTeam",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTeam"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDto"
                 }
               }
             }
@@ -129,12 +87,12 @@
         }
       }
     },
-    "/api/tournament/notes/{id}": {
+    "/api/tournament/teams/{id}": {
       "get": {
         "tags": [
-          "Notes"
+          "Teams"
         ],
-        "operationId": "Tournament_GetNote",
+        "operationId": "Tournament_GetTeam",
         "parameters": [
           {
             "name": "id",
@@ -153,7 +111,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/TeamDto"
                 }
               }
             }
@@ -162,9 +120,9 @@
       },
       "put": {
         "tags": [
-          "Notes"
+          "Teams"
         ],
-        "operationId": "Tournament_EditNote",
+        "operationId": "Tournament_EditTeam",
         "parameters": [
           {
             "name": "id",
@@ -181,7 +139,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoteEdit"
+                "$ref": "#/components/schemas/TeamEdit"
               }
             }
           },
@@ -193,7 +151,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/TeamDto"
                 }
               }
             }
@@ -202,9 +160,9 @@
       },
       "delete": {
         "tags": [
-          "Notes"
+          "Teams"
         ],
-        "operationId": "Tournament_DeleteNote",
+        "operationId": "Tournament_DeleteTeam",
         "parameters": [
           {
             "name": "id",
@@ -232,21 +190,426 @@
           }
         }
       }
+    },
+    "/api/tournament/tournaments/sports": {
+      "get": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "The sport profiles a tournament can use.",
+        "operationId": "Tournament_ListSports",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SportDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tournament/tournaments": {
+      "get": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "One page of tournaments, newest first.",
+        "operationId": "Tournament_ListTournaments",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPageOfTournamentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_CreateTournament",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTournament"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tournament/tournaments/{id}": {
+      "get": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_GetTournament",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_EditTournament",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TournamentEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_DeleteTournament",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/tournament/tournaments/{id}/teams": {
+      "post": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_AddParticipant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewParticipant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tournament/tournaments/{id}/teams/{teamId}": {
+      "delete": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_RemoveParticipant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tournament/tournaments/{id}/publish": {
+      "post": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_PublishTournament",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tournament/tournaments/{id}/unpublish": {
+      "post": {
+        "tags": [
+          "Tournaments"
+        ],
+        "operationId": "Tournament_UnpublishTournament",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
-      "NewNote": {
+      "NewParticipant": {
         "required": [
-          "title",
-          "body"
+          "version",
+          "teamId"
         ],
         "type": "object",
         "properties": {
-          "title": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NewTeam": {
+        "required": [
+          "nameAr",
+          "nameEn",
+          "shortName"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
             "type": "string"
           },
-          "body": {
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shortName": {
             "type": [
               "null",
               "string"
@@ -254,11 +617,177 @@
           }
         }
       },
-      "NoteDto": {
+      "NewTournament": {
+        "required": [
+          "nameAr",
+          "nameEn",
+          "sport",
+          "startsOn",
+          "endsOn"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sport": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "ParticipantDto": {
+        "required": [
+          "teamId",
+          "nameAr",
+          "nameEn",
+          "shortName"
+        ],
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultPageOfTeamDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultPageOfTournamentDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TournamentDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SportDto": {
+        "required": [
+          "key",
+          "scoreUnit",
+          "allowsDraw",
+          "winPoints",
+          "drawPoints",
+          "lossPoints",
+          "hasExtraTime",
+          "hasPenalties"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "scoreUnit": {
+            "type": "string"
+          },
+          "allowsDraw": {
+            "type": "boolean"
+          },
+          "winPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "drawPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lossPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasExtraTime": {
+            "type": "boolean"
+          },
+          "hasPenalties": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TeamDto": {
         "required": [
           "id",
-          "title",
-          "body",
+          "nameAr",
+          "nameEn",
+          "shortName",
           "createdBy",
           "createdAt",
           "updatedAt",
@@ -270,10 +799,13 @@
             "type": "integer",
             "format": "int32"
           },
-          "title": {
+          "nameAr": {
             "type": "string"
           },
-          "body": {
+          "nameEn": {
+            "type": "string"
+          },
+          "shortName": {
             "type": "string"
           },
           "createdBy": {
@@ -293,11 +825,12 @@
           }
         }
       },
-      "NoteEdit": {
+      "TeamEdit": {
         "required": [
           "version",
-          "title",
-          "body"
+          "nameAr",
+          "nameEn",
+          "shortName"
         ],
         "type": "object",
         "properties": {
@@ -305,10 +838,16 @@
             "type": "integer",
             "format": "int32"
           },
-          "title": {
+          "nameAr": {
             "type": "string"
           },
-          "body": {
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shortName": {
             "type": [
               "null",
               "string"
@@ -316,30 +855,134 @@
           }
         }
       },
-      "NotePage": {
+      "TournamentDto": {
         "required": [
-          "items",
-          "page",
-          "pageSize",
-          "total"
+          "id",
+          "nameAr",
+          "nameEn",
+          "sport",
+          "startsOn",
+          "endsOn",
+          "published",
+          "teamCount",
+          "teams",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "version"
         ],
         "type": "object",
         "properties": {
-          "items": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "sport": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "teamCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teams": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NoteDto"
+              "$ref": "#/components/schemas/ParticipantDto"
             }
           },
-          "page": {
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TournamentEdit": {
+        "required": [
+          "version",
+          "nameAr",
+          "nameEn",
+          "sport",
+          "startsOn",
+          "endsOn"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
             "type": "integer",
             "format": "int32"
           },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
+          "nameAr": {
+            "type": "string"
           },
-          "total": {
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sport": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "VersionBody": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
             "type": "integer",
             "format": "int32"
           }
@@ -377,7 +1020,10 @@
   ],
   "tags": [
     {
-      "name": "Notes"
+      "name": "Teams"
+    },
+    {
+      "name": "Tournaments"
     }
   ]
 }

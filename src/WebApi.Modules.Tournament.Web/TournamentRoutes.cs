@@ -1,5 +1,4 @@
 using Carter;
-using Notes = soft.square.net.WebApi.Modules.Tournament.Web.Notes;
 
 namespace soft.square.net.WebApi.Modules.Tournament.Web;
 
@@ -12,14 +11,8 @@ public sealed class TournamentRoutes : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        // Problem details for domain rules and lost races, on the module's own group (module code, unloads with it).
-        var notes = app.MapGroup("/notes").WithTags("Notes").AddEndpointFilter<TournamentProblemsFilter>();
-
-        Notes.List.Map(notes);
-        Notes.Search.Map(notes);
-        Notes.GetById.Map(notes);
-        Notes.Create.Map(notes);
-        Notes.Edit.Map(notes);
-        Notes.Delete.Map(notes);
+        // Problem details for domain rules and lost races, on the module's own groups (module code, unloads with it).
+        Teams.TeamEndpoints.Map(app.MapGroup("/teams").WithTags("Teams").AddEndpointFilter<TournamentProblemsFilter>());
+        Tournaments.TournamentEndpoints.Map(app.MapGroup("/tournaments").WithTags("Tournaments").AddEndpointFilter<TournamentProblemsFilter>());
     }
 }
