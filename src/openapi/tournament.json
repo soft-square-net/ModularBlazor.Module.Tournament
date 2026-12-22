@@ -857,6 +857,59 @@
         }
       }
     },
+    "/api/tournament/tournaments/{id}/matches/{matchId}/live": {
+      "put": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Sets the running score of a match being played, or ends the live display; returns the updated fixtures.",
+        "operationId": "Tournament_SetLiveScore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchLive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixturePlanDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/tournaments/{id}/matches/{matchId}/report": {
       "put": {
         "tags": [
@@ -1540,6 +1593,27 @@
           "extraTime": {
             "type": "boolean",
             "default": false
+          },
+          "liveHomeScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "liveAwayScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "liveMinute": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -1610,6 +1684,42 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "MatchLive": {
+        "required": [
+          "version",
+          "homeScore",
+          "awayScore",
+          "minute"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "homeScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "awayScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minute": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

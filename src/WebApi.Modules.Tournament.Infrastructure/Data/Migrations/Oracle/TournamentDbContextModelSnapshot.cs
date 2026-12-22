@@ -224,6 +224,15 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<int>("Leg")
                         .HasColumnType("NUMBER(10)");
 
+                    b.Property<int?>("LiveAwayScore")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int?>("LiveHomeScore")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int?>("LiveMinute")
+                        .HasColumnType("NUMBER(10)");
+
                     b.Property<int>("Number")
                         .HasColumnType("NUMBER(10)");
 

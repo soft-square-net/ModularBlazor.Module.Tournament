@@ -130,6 +130,15 @@ decided by the goals each side scored away from home, and only if those are leve
 rule (`awayGoals` in the stage), so changing the request later does not change a saved plan. Database: `stages.AwayGoals` and
 `matches.ExtraTime` (migration `AddExtraTimeAwayGoals`, all four providers).
 
+### Live scores
+
+`PUT .../matches/{matchId}/live` with `{version, homeScore, awayScore, minute}` sets the running score of a match being played (both
+teams known, no result yet; scores 0-999, minute 0-150, optional). Sending both scores as null ends the live display. A live score is
+kept apart from the result: it never counts in the standings or the bracket, and recording the final result (or taking it back) clears
+it. Every change bumps the match version, so the public stamp moves and caches refresh; the public pages show the running score with
+a "Live" / "مباشر" label and the minute, and the module publishes `tournament.live-score-changed.v1`. The Results page has the live
+fields beside each unplayed match. Database: `matches.LiveHomeScore`, `LiveAwayScore`, `LiveMinute` (migration `AddLiveScore`, four providers).
+
 ### Goals and cards
 
 A finished match may list its events: `kind` is `goal`, `penalty`, `own-goal`, `yellow` or `red`; `teamId` is the team of the player

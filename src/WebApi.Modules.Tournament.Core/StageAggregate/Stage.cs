@@ -78,6 +78,13 @@ public sealed class Match : ITenantOwned
     public int? AwayPenalties { get; private set; }
     /// <summary>The scores include extra time (a knockout match that decides the tie went past the regular time).</summary>
     public bool ExtraTime { get; private set; }
+    /// <summary>The running score of a match being played; both null when the match is not live. A live score never counts in standings or advancement: only <see cref="HomeScore"/> and <see cref="AwayScore"/> do.</summary>
+    public int? LiveHomeScore { get; private set; }
+    public int? LiveAwayScore { get; private set; }
+    /// <summary>The minute of play shown with the live score (0 to <see cref="MaxLiveMinute"/>); null when not given.</summary>
+    public int? LiveMinute { get; private set; }
+    public const int MaxLiveMinute = 150;
+    public bool IsLive => LiveHomeScore is not null && LiveAwayScore is not null;
     public DateTimeOffset? PlayedAt { get; private set; }
 
     /// <summary>When the match is to be played (UTC); null while it is not scheduled. Used by the public page's structured data (schema.org <c>SportsEvent</c>).</summary>
@@ -115,11 +122,21 @@ public sealed class Match : ITenantOwned
     public void RecordResult(int homeScore, int awayScore, int? homePenalties, int? awayPenalties, DateTimeOffset now, bool extraTime = false)
     {
         ExtraTime = extraTime;
+        LiveHomeScore = LiveAwayScore = LiveMinute = null; // the final result ends the live score
         HomeScore = homeScore;
         AwayScore = awayScore;
         HomePenalties = homePenalties;
         AwayPenalties = awayPenalties;
         PlayedAt = now;
+        Version++;
+    }
+
+    /// <summary>Sets the running score (and minute), or with null scores ends the live display. The rules are checked by <see cref="LiveRules"/> before this.</summary>
+    public void SetLive(int? home, int? away, int? minute)
+    {
+        LiveHomeScore = home;
+        LiveAwayScore = away;
+        LiveMinute = home is null ? null : minute;
         Version++;
     }
 
@@ -141,6 +158,7 @@ public sealed class Match : ITenantOwned
     {
         HomeScore = AwayScore = HomePenalties = AwayPenalties = null;
         ExtraTime = false;
+        LiveHomeScore = LiveAwayScore = LiveMinute = null;
         PlayedAt = null;
         ReportPublicId = null;
         _events.Clear();

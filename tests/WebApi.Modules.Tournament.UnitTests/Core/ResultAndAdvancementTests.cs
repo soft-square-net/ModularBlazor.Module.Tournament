@@ -301,4 +301,37 @@ public class ResultAndAdvancementTests
         secondLeg.ClearResult();
         secondLeg.ExtraTime.ShouldBeFalse();
     }
+
+    [Fact]
+    public void A_live_score_needs_known_teams_and_no_result_and_never_counts_as_a_result()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout));
+        var stage = stages[0];
+        var match = Find(stage, 1);
+
+        LiveRules.Validate(match, 1, 0, 23).ShouldBeNull();
+        LiveRules.Validate(match, 1, null, null).ShouldNotBeNull();     // both or neither
+        LiveRules.Validate(match, -1, 0, null).ShouldNotBeNull();
+        LiveRules.Validate(match, 1, 0, 151).ShouldNotBeNull();
+        LiveRules.Validate(Find(stage, 3), 1, 0, 10).ShouldNotBeNull(); // the final: teams unknown
+
+        match.SetLive(1, 0, 23);
+        match.IsLive.ShouldBeTrue();
+        match.HasResult.ShouldBeFalse();
+
+        match.RecordResult(2, 1, null, null, Now);
+        match.IsLive.ShouldBeFalse();
+        LiveRules.Validate(match, 2, 1, 90).ShouldNotBeNull();          // finished
+        LiveRules.Validate(match, null, null, null).ShouldBeNull();     // ending is always fine
+    }
+
+    [Fact]
+    public void Ending_a_live_display_clears_the_minute_and_taking_a_result_back_clears_live()
+    {
+        var match = Find(Plan(4, new FixtureOptions(FixtureFormats.League))[0], 1);
+        match.SetLive(1, 1, 60);
+        match.SetLive(null, null, 60);
+
+        (match.IsLive, match.LiveMinute).ShouldBe((false, (int?)null));
+    }
 }

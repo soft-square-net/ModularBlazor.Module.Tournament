@@ -33,7 +33,21 @@ public sealed class ResultsPageTests : TournamentTestContext
         var played = cut.Find("li[data-match='1']");
         played.QuerySelectorAll("input")[0].GetAttribute("value").ShouldBe("2");
         played.QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Set kickoff", "Clear", "Link report", "Create report"]);
-        cut.Find("li[data-match='2']").QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Set kickoff"]);
+        cut.Find("li[data-match='2']").QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Save", "Update live score", "Set kickoff"]);
+    }
+
+    [Fact]
+    public void A_live_score_goes_to_the_live_endpoint_with_the_match_version()
+    {
+        var cut = Loaded();
+        for (var i = 0; i < 3; i++)
+            cut.Find("li[data-match='2']").QuerySelectorAll(".mn-live input")[i].Change(new[] { "1", "0", "37" }[i]);
+
+        cut.Find("li[data-match='2'] .mn-live button").Click();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/12/live")));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
+        (body.RootElement.GetProperty("homeScore").GetInt32(), body.RootElement.GetProperty("awayScore").GetInt32(), body.RootElement.GetProperty("minute").GetInt32()).ShouldBe((1, 0, 37));
     }
 
     [Fact]
