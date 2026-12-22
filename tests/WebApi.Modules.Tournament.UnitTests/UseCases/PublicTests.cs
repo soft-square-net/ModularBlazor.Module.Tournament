@@ -107,6 +107,19 @@ public class PublicTests
     }
 
     [Fact]
+    public async Task A_result_after_extra_time_says_so_in_both_languages()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.Knockout),
+            play: stages => stages[0].Matches.First(m => m.HomeTeamId is not null && m.AwayTeamId is not null).RecordResult(2, 1, null, null, TestClock.Start, extraTime: true));
+
+        var en = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Sections["bracket"];
+        var ar = (await Page.Handle(new GetPublicTournamentQuery(1, "ar"), Ct)).Value.Sections["bracket"];
+
+        en.ShouldContain("<span class=\"match-aet\">a.e.t.</span>");
+        ar.ShouldContain("بعد الوقت الإضافي");
+    }
+
+    [Fact]
     public async Task Groups_then_knockout_has_all_four_sections()
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.GroupsKnockout, GroupCount: 2, Advancing: 2), teams: 8);

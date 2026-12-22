@@ -196,6 +196,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<int?>("AwayTeamId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("ExtraTime")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Group")
                         .HasMaxLength(8)
                         .HasColumnType("nvarchar(8)");
@@ -322,6 +325,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AwayGoals")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Kind")
                         .IsRequired()

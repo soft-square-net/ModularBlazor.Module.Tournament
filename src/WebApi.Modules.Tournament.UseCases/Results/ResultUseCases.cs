@@ -19,7 +19,7 @@ public sealed record StandingsTableDto(int StageOrder, string Kind, string? Grou
 public sealed record StandingsDto(int TournamentId, string Sport, IReadOnlyList<StandingsTableDto> Tables, IReadOnlyList<ParticipantNameDto> Teams);
 
 /// <summary>The data of <see cref="TournamentEvents.ResultRecorded"/> and <see cref="TournamentEvents.ResultCleared"/>.</summary>
-public sealed record MatchResultEvent(int TournamentId, int MatchId, int Number, int? HomeTeamId, int? AwayTeamId, int? HomeScore, int? AwayScore, int? HomePenalties, int? AwayPenalties);
+public sealed record MatchResultEvent(int TournamentId, int MatchId, int Number, int? HomeTeamId, int? AwayTeamId, int? HomeScore, int? AwayScore, int? HomePenalties, int? AwayPenalties, bool ExtraTime = false);
 
 internal static class ResultSupport
 {
@@ -43,7 +43,7 @@ internal static class ResultSupport
 }
 
 /// <summary>Records or corrects a match result. <paramref name="Version"/> is the match version the caller read.</summary>
-public sealed record RecordResultCommand(int TournamentId, int MatchId, int Version, int HomeScore, int AwayScore, int? HomePenalties, int? AwayPenalties)
+public sealed record RecordResultCommand(int TournamentId, int MatchId, int Version, int HomeScore, int AwayScore, int? HomePenalties, int? AwayPenalties, bool ExtraTime = false)
     : ICommand<Result<FixturePlanDto>>;
 
 public sealed class RecordResultHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Team> teams, IIntegrationEvents events, TimeProvider clock)
@@ -58,17 +58,17 @@ public sealed class RecordResultHandler(IReadRepository<Competition> tournaments
         if (match.Version != c.Version) return Result<FixturePlanDto>.Conflict(Checks.Stale("Match", c.MatchId, match.Version, c.Version));
 
         var sport = SportProfile.Get(tournament.Sport);
-        if (ResultRules.Validate(stage, match, sport, c.HomeScore, c.AwayScore, c.HomePenalties, c.AwayPenalties) is { } error)
+        if (ResultRules.Validate(stage, match, sport, c.HomeScore, c.AwayScore, c.HomePenalties, c.AwayPenalties, c.ExtraTime) is { } error)
             return Result<FixturePlanDto>.Invalid(new ValidationError(nameof(c.HomeScore), error));
 
         if (EventRules.GoalsExceed(match, match.Events, c.HomeScore, c.AwayScore) is { } tooFew)
             return Result<FixturePlanDto>.Invalid(new ValidationError(nameof(c.HomeScore), tooFew + " Remove goals from the list first."));
 
-        match.RecordResult(c.HomeScore, c.AwayScore, c.HomePenalties, c.AwayPenalties, clock.GetUtcNow());
+        match.RecordResult(c.HomeScore, c.AwayScore, c.HomePenalties, c.AwayPenalties, clock.GetUtcNow(), c.ExtraTime);
         if (ResultSupport.ApplyAdvancement(all, sport) is { } conflict) return Result<FixturePlanDto>.Conflict(conflict);
 
         events.Publish(TournamentEvents.ResultRecorded,
-            new MatchResultEvent(c.TournamentId, match.Id, match.Number, match.HomeTeamId, match.AwayTeamId, match.HomeScore, match.AwayScore, match.HomePenalties, match.AwayPenalties),
+            new MatchResultEvent(c.TournamentId, match.Id, match.Number, match.HomeTeamId, match.AwayTeamId, match.HomeScore, match.AwayScore, match.HomePenalties, match.AwayPenalties, match.ExtraTime),
             TournamentEvents.TournamentSubject(c.TournamentId));
         await stages.UpdateAsync(stage, ct);
         return new FixturePlanDto(c.TournamentId, true, [.. all.Select(FixturePlans.ToDto)], await FixturePlans.Names(teams, tournament, ct));

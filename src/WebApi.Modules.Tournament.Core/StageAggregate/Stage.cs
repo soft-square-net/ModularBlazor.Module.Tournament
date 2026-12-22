@@ -19,6 +19,8 @@ public sealed class Stage : AggregateRoot<int>, ITenantOwned
     public string Kind { get; private set; } = "";
     public int Legs { get; private set; }
     public int Rounds { get; private set; }
+    /// <summary>Two-leg knockout ties: a level aggregate goes to the goals scored away from home before the shoot-out.</summary>
+    public bool AwayGoals { get; private set; }
 
     public IReadOnlyList<Match> Matches => _matches;
 
@@ -27,7 +29,7 @@ public sealed class Stage : AggregateRoot<int>, ITenantOwned
 
     public static Stage From(int tournamentId, PlannedStage plan)
     {
-        var stage = new Stage { TournamentId = tournamentId, Order = plan.Order, Kind = plan.Kind, Legs = plan.Legs, Rounds = plan.Rounds };
+        var stage = new Stage { TournamentId = tournamentId, Order = plan.Order, Kind = plan.Kind, Legs = plan.Legs, Rounds = plan.Rounds, AwayGoals = plan.AwayGoals };
         stage._matches.AddRange(plan.Matches.Select(m => new Match(tournamentId, m)));
         return stage;
     }
@@ -74,6 +76,8 @@ public sealed class Match : ITenantOwned
     /// <summary>The penalty shoot-out of a knockout match that was level; both null otherwise.</summary>
     public int? HomePenalties { get; private set; }
     public int? AwayPenalties { get; private set; }
+    /// <summary>The scores include extra time (a knockout match that decides the tie went past the regular time).</summary>
+    public bool ExtraTime { get; private set; }
     public DateTimeOffset? PlayedAt { get; private set; }
 
     /// <summary>When the match is to be played (UTC); null while it is not scheduled. Used by the public page's structured data (schema.org <c>SportsEvent</c>).</summary>
@@ -108,8 +112,9 @@ public sealed class Match : ITenantOwned
     }
 
     /// <summary>Records (or corrects) the result. The rules of the result are checked by <see cref="ResultRules"/> before this.</summary>
-    public void RecordResult(int homeScore, int awayScore, int? homePenalties, int? awayPenalties, DateTimeOffset now)
+    public void RecordResult(int homeScore, int awayScore, int? homePenalties, int? awayPenalties, DateTimeOffset now, bool extraTime = false)
     {
+        ExtraTime = extraTime;
         HomeScore = homeScore;
         AwayScore = awayScore;
         HomePenalties = homePenalties;
@@ -135,6 +140,7 @@ public sealed class Match : ITenantOwned
     public void ClearResult()
     {
         HomeScore = AwayScore = HomePenalties = AwayPenalties = null;
+        ExtraTime = false;
         PlayedAt = null;
         ReportPublicId = null;
         _events.Clear();

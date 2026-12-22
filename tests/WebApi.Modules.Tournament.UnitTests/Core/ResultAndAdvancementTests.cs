@@ -239,4 +239,66 @@ public class ResultAndAdvancementTests
         stages[1].Matches.Count(m => m.HomeSource?.StartsWith("loser:") == true).ShouldBe(1);
         Plan(4, new FixtureOptions(FixtureFormats.League, ThirdPlace: true))[0].Matches.ShouldNotContain(m => m.HomeSource != null);
     }
+
+    [Fact]
+    public void Away_goals_decide_a_level_aggregate_before_the_shoot_out()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout, Legs: 2, AwayGoals: true));
+        var stage = stages[0];
+        Play(stage, 1, 1, 1);   // team 1 v team 4
+        Play(stage, 2, 2, 2);   // team 4 v team 1: 3-3 on aggregate, team 1 scored 2 away, team 4 one
+        Advance(stages);
+
+        stage.AwayGoals.ShouldBeTrue();
+        var final = stage.Matches.Single(m => m.HomeSource == "winner:1" || m.AwaySource == "winner:1");
+        new[] { final.HomeTeamId, final.AwayTeamId }.ShouldContain(1);
+    }
+
+    [Fact]
+    public void Without_the_rule_a_level_aggregate_needs_the_shoot_out_even_with_away_goals_scored()
+    {
+        var stage = Plan(4, new FixtureOptions(FixtureFormats.Knockout, Legs: 2))[0];
+        Play(stage, 1, 1, 1);
+
+        ResultRules.Validate(stage, Find(stage, 2), SportProfile.Football, 2, 2, null, null).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void With_the_rule_equal_away_goals_still_go_to_the_shoot_out()
+    {
+        var stage = Plan(4, new FixtureOptions(FixtureFormats.Knockout, Legs: 2, AwayGoals: true))[0];
+        Play(stage, 1, 1, 1);
+
+        ResultRules.Validate(stage, Find(stage, 2), SportProfile.Football, 1, 1, null, null).ShouldNotBeNull(); // 2-2, one away goal each
+        ResultRules.Validate(stage, Find(stage, 2), SportProfile.Football, 1, 1, 4, 3).ShouldBeNull();
+    }
+
+    [Fact]
+    public void The_away_goals_rule_needs_two_legs()
+    {
+        Should.Throw<FixtureException>(() => Plan(4, new FixtureOptions(FixtureFormats.Knockout, Legs: 1, AwayGoals: true)));
+        Plan(4, new FixtureOptions(FixtureFormats.League, AwayGoals: true))[0].AwayGoals.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Extra_time_is_for_a_knockout_match_that_decides_the_tie_in_a_sport_that_has_it()
+    {
+        var stages = Plan(4, new FixtureOptions(FixtureFormats.Knockout, Legs: 2));
+        var stage = stages[0];
+        var firstLeg = Find(stage, 1);
+        var secondLeg = Find(stage, 2);
+        Play(stage, 1, 0, 0);
+
+        ResultRules.Validate(stage, firstLeg, SportProfile.Football, 1, 0, null, null, extraTime: true).ShouldNotBeNull();   // first leg: nothing to decide
+        ResultRules.Validate(stage, secondLeg, SportProfile.Football, 1, 0, null, null, extraTime: true).ShouldBeNull();
+        ResultRules.Validate(stage, secondLeg, SportProfile.Volleyball, 3, 0, null, null, extraTime: true).ShouldNotBeNull(); // no extra time in volleyball
+
+        var league = Plan(4, new FixtureOptions(FixtureFormats.League))[0];
+        ResultRules.Validate(league, Find(league, 1), SportProfile.Football, 1, 0, null, null, extraTime: true).ShouldNotBeNull();
+
+        secondLeg.RecordResult(1, 0, null, null, Now, extraTime: true);
+        secondLeg.ExtraTime.ShouldBeTrue();
+        secondLeg.ClearResult();
+        secondLeg.ExtraTime.ShouldBeFalse();
+    }
 }

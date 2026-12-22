@@ -8,7 +8,7 @@ namespace soft.square.net.WebApi.Modules.Tournament.Web.Tournaments;
 public static class ResultEndpoints
 {
     /// <summary>The body of PUT .../matches/{matchId}/result: the match version the caller read, the scores, and the shoot-out when the tie was level.</summary>
-    public sealed record MatchResult(int Version, int HomeScore, int AwayScore, int? HomePenalties = null, int? AwayPenalties = null);
+    public sealed record MatchResult(int Version, int HomeScore, int AwayScore, int? HomePenalties = null, int? AwayPenalties = null, bool ExtraTime = false);
 
     /// <summary>The body of PUT .../matches/{matchId}/report: the match version the caller read and the post's public id (null or empty: unlink).</summary>
     public sealed record MatchReport(int Version, string? PublicId);
@@ -26,7 +26,7 @@ public static class ResultEndpoints
             .RequirePermission(TournamentPermissions.Read).WithName("Tournament_GetStandings").WithSummary("The league table, or one table per group.");
 
         tournaments.MapPut("/{id:int}/matches/{matchId:int}/result", async Task<Results<Ok<FixturePlanDto>, ProblemHttpResult>> (int id, int matchId, MatchResult r, ISender sender, CancellationToken ct) =>
-                (await sender.Send(new RecordResultCommand(id, matchId, r.Version, r.HomeScore, r.AwayScore, r.HomePenalties, r.AwayPenalties), ct)).ToOkResult())
+                (await sender.Send(new RecordResultCommand(id, matchId, r.Version, r.HomeScore, r.AwayScore, r.HomePenalties, r.AwayPenalties, r.ExtraTime), ct)).ToOkResult())
             .RequirePermission(TournamentPermissions.Score).WithName("Tournament_RecordResult").WithSummary("Records or corrects a result; returns the updated fixtures.");
 
         tournaments.MapPut("/{id:int}/matches/{matchId:int}/report", async Task<Results<Ok<FixturePlanDto>, ProblemHttpResult>> (int id, int matchId, MatchReport r, ISender sender, CancellationToken ct) =>
