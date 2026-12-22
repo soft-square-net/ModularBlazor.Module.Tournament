@@ -120,6 +120,24 @@ public class PublicTests
     }
 
     [Fact]
+    public async Task A_live_match_shows_its_running_score_and_minute_and_moves_the_stamp()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League),
+            play: stages => stages[0].Matches.First().SetLive(1, 0, 37));
+
+        var en = await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct);
+        var ar = (await Page.Handle(new GetPublicTournamentQuery(1, "ar"), Ct)).Value.Sections["fixtures"];
+
+        var html = en.Value.Sections.Values.First(h => h.Contains("match-live"));
+        html.ShouldContain("<span class=\"match-live\">Live <bdi>37'</bdi></span>");
+        ar.ShouldContain("مباشر");
+
+        var stages = await _stages.ListAsync(new StagesReadSpec(1), Ct);
+        stages[0].Matches.First().SetLive(2, 0, 50);
+        (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Stamp.ShouldBe(en.Value.Stamp + 1);
+    }
+
+    [Fact]
     public async Task Groups_then_knockout_has_all_four_sections()
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.GroupsKnockout, GroupCount: 2, Advancing: 2), teams: 8);

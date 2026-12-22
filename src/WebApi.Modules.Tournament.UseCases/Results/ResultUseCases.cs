@@ -168,6 +168,36 @@ public sealed class SetMatchKickoffHandler(IReadRepository<Competition> tourname
     }
 }
 
+/// <summary>The data of <see cref="TournamentEvents.LiveScoreChanged"/>: the running score and minute, all null when the live display ended.</summary>
+public sealed record LiveScoreEvent(int TournamentId, int MatchId, int Number, int? HomeTeamId, int? AwayTeamId, int? HomeScore, int? AwayScore, int? Minute);
+
+/// <summary>Sets the running score of a match being played, or (both scores null) ends the live display. Not for a finished match.</summary>
+public sealed record SetLiveScoreCommand(int TournamentId, int MatchId, int Version, int? HomeScore, int? AwayScore, int? Minute) : ICommand<Result<FixturePlanDto>>;
+
+public sealed class SetLiveScoreHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Team> teams, IIntegrationEvents events)
+    : ICommandHandler<SetLiveScoreCommand, Result<FixturePlanDto>>
+{
+    public async ValueTask<Result<FixturePlanDto>> Handle(SetLiveScoreCommand c, CancellationToken ct)
+    {
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(c.TournamentId), ct);
+        if (tournament is null) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Tournament", c.TournamentId));
+        var all = await stages.ListAsync(new StagesOfSpec(c.TournamentId), ct);
+        if (ResultSupport.Find(all, c.MatchId) is not var (stage, match)) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Match", c.MatchId));
+        if (match.Version != c.Version) return Result<FixturePlanDto>.Conflict(Checks.Stale("Match", c.MatchId, match.Version, c.Version));
+        if (LiveRules.Validate(match, c.HomeScore, c.AwayScore, c.Minute) is { } error) return Result<FixturePlanDto>.Invalid(new ValidationError(nameof(c.HomeScore), error));
+
+        if (match.LiveHomeScore != c.HomeScore || match.LiveAwayScore != c.AwayScore || match.LiveMinute != (c.HomeScore is null ? null : c.Minute))
+        {
+            match.SetLive(c.HomeScore, c.AwayScore, c.Minute);
+            events.Publish(TournamentEvents.LiveScoreChanged,
+                new LiveScoreEvent(c.TournamentId, match.Id, match.Number, match.HomeTeamId, match.AwayTeamId, match.LiveHomeScore, match.LiveAwayScore, match.LiveMinute),
+                TournamentEvents.TournamentSubject(c.TournamentId));
+            await stages.UpdateAsync(stage, ct);
+        }
+        return new FixturePlanDto(c.TournamentId, true, [.. all.Select(FixturePlans.ToDto)], await FixturePlans.Names(teams, tournament, ct));
+    }
+}
+
 public sealed record MatchReportEvent(int TournamentId, int MatchId, int Number, string? PublicId);
 
 public sealed class SetMatchReportHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Team> teams, IIntegrationEvents events)

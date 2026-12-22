@@ -35,6 +35,9 @@ public static class TournamentEvents
     /// <summary>Published when the goals and cards of a match are replaced, in the same save.</summary>
     public const string MatchEventsChanged = "tournament.match-events-changed.v1";
 
+    /// <summary>Published when the live score of a match changes or ends (scores null).</summary>
+    public const string LiveScoreChanged = "tournament.live-score-changed.v1";
+
     /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>): none yet.</summary>
     public static IReadOnlyList<string> Subscriptions { get; } = [];
 
