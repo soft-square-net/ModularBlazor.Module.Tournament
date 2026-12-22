@@ -142,7 +142,7 @@ A finished match without a report has a **Create report** button. It opens Conte
 with the match report kind (`post.match-report`, DynamicFields' starter library; the tenant must have it) and a title made of the
 result, such as "Al Ahly 2–1 Masry". After saving the draft, its page offers "Back, with this post's id", which returns to the
 Results page with `?match={id}&report={publicId}`; the match's report field is filled in and **Link report** links it. Needs
-Module.Content (the link is a page of the same app). Not done yet: the report page's link back to its match.
+Module.Content (the link is a page of the same app). The other way (a report showing its match) is the next section.
 
 ### Match kickoff
 
@@ -151,6 +151,12 @@ A match may be scheduled: `PUT /api/tournament/tournaments/{id}/matches/{matchId
 The public tournament page then carries `matches`: the scheduled matches whose two teams are known, each with both team names in
 the page's language, the kickoff and, once finished, the score. Module.Site writes one schema.org `SportsEvent` per such match into
 the tournament page's JSON-LD. Changing a kickoff changes the page's `stamp`.
+
+### The match of a report
+
+`GET /api/tournament/public/reports/{reportPublicId}/match?lang=` (anonymous) answers `{ tournamentId, tournamentName, matchId, home, away, homeScore, awayScore, kickoffAt }`
+for the match that links the post with that public id; 404 when no match does, its tournament is not published or the id is not
+an id (at most 64 characters). Module.Site uses it to show the match on a report page (see its README, "Match reports").
 
 ### Match reports
 

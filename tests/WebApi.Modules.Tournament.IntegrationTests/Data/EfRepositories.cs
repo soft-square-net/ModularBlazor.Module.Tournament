@@ -117,6 +117,27 @@ public sealed class EfRepositories : IDisposable
     }
 
     [Fact]
+    public async Task The_stage_of_a_linked_report_is_found_for_its_tenant_only()
+    {
+        var id = await AddTournamentAsync();
+        await using (var context = _database.For("acme"))
+        {
+            var stages = FixtureGenerator.Generate([1, 2, 3, 4], new FixtureOptions(FixtureFormats.League)).Select(p => Stage.From(id, p)).ToList();
+            stages[0].Matches.Last().SetReport("rep_1-A");
+            await new EfRepository<Stage>(context).AddRangeAsync(stages, Ct);
+        }
+
+        await using (var read = _database.For("acme"))
+        {
+            var stage = await new EfRepository<Stage>(read).FirstOrDefaultAsync(new StageOfReportSpec("rep_1-A"), Ct);
+            stage!.Matches.Single(m => m.ReportPublicId == "rep_1-A").Number.ShouldBeGreaterThan(0);
+            (await new EfRepository<Stage>(read).FirstOrDefaultAsync(new StageOfReportSpec("other"), Ct)).ShouldBeNull();
+        }
+        await using var globex = _database.For("globex");
+        (await new EfRepository<Stage>(globex).FirstOrDefaultAsync(new StageOfReportSpec("rep_1-A"), Ct)).ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Fixtures_are_saved_with_their_matches_and_read_back_in_order()
     {
         var id = await AddTournamentAsync();

@@ -17,3 +17,10 @@ public sealed class AnyStageSpec : Specification<Stage>
 {
     public AnyStageSpec(int tournamentId) => Query.Where(s => s.TournamentId == tournamentId);
 }
+
+/// <summary>The stage with the match a report (a Content post's public id) is linked to, untracked; none when no match has it.</summary>
+public sealed class StageOfReportSpec : Specification<Stage>
+{
+    public StageOfReportSpec(string reportPublicId) =>
+        Query.Where(s => s.Matches.Any(m => m.ReportPublicId == reportPublicId)).Include(s => s.Matches).AsNoTracking();
+}

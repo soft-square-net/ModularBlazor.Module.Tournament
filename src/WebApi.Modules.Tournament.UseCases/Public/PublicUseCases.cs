@@ -21,6 +21,9 @@ public sealed record PublicTournamentPage(int Id, string Name, string Sport, Dat
 /// <summary>A scheduled match as data, for structured data on the page: both teams named in the page's language, when it kicks off (UTC), the score once it is finished.</summary>
 public sealed record PublicMatchDto(int Id, int Round, string Home, string Away, DateTimeOffset KickoffAt, int? HomeScore, int? AwayScore);
 
+/// <summary>The match a report is about: its tournament, both teams named in the page's language, the score once it is finished, the kickoff when scheduled.</summary>
+public sealed record PublicReportMatch(int TournamentId, string TournamentName, int MatchId, string Home, string Away, int? HomeScore, int? AwayScore, DateTimeOffset? KickoffAt);
+
 /// <summary>A public team page within a tournament.</summary>
 public sealed record PublicTeamPage(int TournamentId, int TeamId, string Name, int Stamp, string Html);
 
@@ -96,6 +99,39 @@ public sealed class GetPublicTournamentHandler(IReadRepository<Competition> tour
             .Select(m => new PublicMatchDto(m.Id, m.Round, html.TeamName(m.HomeTeamId!.Value), html.TeamName(m.AwayTeamId!.Value), m.KickoffAt!.Value, m.HomeScore, m.AwayScore)).ToList();
 
         return new PublicTournamentPage(tournament.Id, PublicSupport.Name(tournament, q.Language), tournament.Sport, tournament.StartsOn, tournament.EndsOn, PublicSupport.Stamp(tournament, saved), sections, scheduled);
+    }
+}
+
+/// <summary>
+/// The match a Content post is the report of (the public id the match links). Not found when no match links it, when its
+/// tournament is not published, or when the match has no two known teams. The public id is looked up as given, never searched.
+/// </summary>
+public sealed record GetPublicReportMatchQuery(string ReportPublicId, string? Language) : IQuery<Result<PublicReportMatch>>;
+
+public sealed class GetPublicReportMatchHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams)
+    : IQueryHandler<GetPublicReportMatchQuery, Result<PublicReportMatch>>
+{
+    public const int MaxIdLength = 64;
+
+    public async ValueTask<Result<PublicReportMatch>> Handle(GetPublicReportMatchQuery q, CancellationToken ct)
+    {
+        var language = PublicSupport.CheckLanguage(q.Language);
+        if (!language.IsSuccess) return Result<PublicReportMatch>.Invalid(language.ValidationErrors);
+        var id = q.ReportPublicId?.Trim() ?? "";
+        if (id.Length is 0 or > MaxIdLength) return Result<PublicReportMatch>.NotFound("No match has this report.");
+
+        var stage = await stages.FirstOrDefaultAsync(new StageOfReportSpec(id), ct);
+        var match = stage?.Matches.FirstOrDefault(m => m.ReportPublicId == id);
+        if (stage is null || match is null || match.IsBye || match.HomeTeamId is not int home || match.AwayTeamId is not int away)
+            return Result<PublicReportMatch>.NotFound("No match has this report.");
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(stage.TournamentId), ct);
+        if (tournament is null || !tournament.Published) return Result<PublicReportMatch>.NotFound("No match has this report.");
+
+        var names = await FixturePlans.Names(teams, tournament, ct);
+        var plan = new FixturePlanDto(tournament.Id, true, [], names);
+        var html = new PublicHtml(q.Language!, false, plan, new Dictionary<string, ReportLink>());
+        return new PublicReportMatch(tournament.Id, PublicSupport.Name(tournament, q.Language), match.Id, html.TeamName(home), html.TeamName(away),
+            match.HomeScore, match.AwayScore, match.KickoffAt);
     }
 }
 
