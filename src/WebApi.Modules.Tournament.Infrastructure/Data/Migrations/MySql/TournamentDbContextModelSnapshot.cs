@@ -173,6 +173,12 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<int?>("AwayPenalties")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AwayScore")
+                        .HasColumnType("int");
+
                     b.Property<string>("AwaySource")
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
@@ -183,6 +189,12 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<string>("Group")
                         .HasMaxLength(8)
                         .HasColumnType("varchar(8)");
+
+                    b.Property<int?>("HomePenalties")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("HomeScore")
+                        .HasColumnType("int");
 
                     b.Property<string>("HomeSource")
                         .HasMaxLength(32)
@@ -200,6 +212,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<int>("Number")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("PlayedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("Round")
                         .HasColumnType("int");
 
@@ -215,6 +230,10 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .HasColumnType("int");
 
                     b.Property<int>("TournamentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.HasKey("Id");

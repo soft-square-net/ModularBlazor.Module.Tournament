@@ -22,6 +22,9 @@ public sealed class Stage : AggregateRoot<int>, ITenantOwned
 
     public IReadOnlyList<Match> Matches => _matches;
 
+    /// <summary>Knockout stages decide ties (a winner moves on); league and group stages are tables.</summary>
+    public bool IsKnockout => Kind == FixtureFormats.Knockout;
+
     public static Stage From(int tournamentId, PlannedStage plan)
     {
         var stage = new Stage { TournamentId = tournamentId, Order = plan.Order, Kind = plan.Kind, Legs = plan.Legs, Rounds = plan.Rounds };
@@ -64,4 +67,43 @@ public sealed class Match : ITenantOwned
     public string? HomeSource { get; private set; }
     public string? AwaySource { get; private set; }
     public bool IsBye { get; private set; }
+
+    /// <summary>Goals (or points, or sets) of each side after the match; both null until a result is recorded.</summary>
+    public int? HomeScore { get; private set; }
+    public int? AwayScore { get; private set; }
+    /// <summary>The penalty shoot-out of a knockout match that was level; both null otherwise.</summary>
+    public int? HomePenalties { get; private set; }
+    public int? AwayPenalties { get; private set; }
+    public DateTimeOffset? PlayedAt { get; private set; }
+    public int Version { get; private set; }
+
+    public bool HasResult => HomeScore is not null && AwayScore is not null;
+
+    /// <summary>Records (or corrects) the result. The rules of the result are checked by <see cref="ResultRules"/> before this.</summary>
+    public void RecordResult(int homeScore, int awayScore, int? homePenalties, int? awayPenalties, DateTimeOffset now)
+    {
+        HomeScore = homeScore;
+        AwayScore = awayScore;
+        HomePenalties = homePenalties;
+        AwayPenalties = awayPenalties;
+        PlayedAt = now;
+        Version++;
+    }
+
+    public void ClearResult()
+    {
+        HomeScore = AwayScore = HomePenalties = AwayPenalties = null;
+        PlayedAt = null;
+        Version++;
+    }
+
+    /// <summary>Fills (or empties) the sides a knockout match gets from earlier results; false when nothing changed.</summary>
+    public bool SetTeams(int? home, int? away)
+    {
+        if (HomeTeamId == home && AwayTeamId == away) return false;
+        HomeTeamId = home;
+        AwayTeamId = away;
+        Version++;
+        return true;
+    }
 }

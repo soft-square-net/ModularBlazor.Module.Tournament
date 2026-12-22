@@ -182,6 +182,12 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
 
                     OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AwayPenalties")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int?>("AwayScore")
+                        .HasColumnType("NUMBER(10)");
+
                     b.Property<string>("AwaySource")
                         .HasMaxLength(32)
                         .HasColumnType("NVARCHAR2(32)");
@@ -192,6 +198,12 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<string>("Group")
                         .HasMaxLength(8)
                         .HasColumnType("NVARCHAR2(8)");
+
+                    b.Property<int?>("HomePenalties")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int?>("HomeScore")
+                        .HasColumnType("NUMBER(10)");
 
                     b.Property<string>("HomeSource")
                         .HasMaxLength(32)
@@ -209,6 +221,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<int>("Number")
                         .HasColumnType("NUMBER(10)");
 
+                    b.Property<DateTimeOffset?>("PlayedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
                     b.Property<int>("Round")
                         .HasColumnType("NUMBER(10)");
 
@@ -224,6 +239,10 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .HasColumnType("NUMBER(10)");
 
                     b.Property<int>("TournamentId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("NUMBER(10)");
 
                     b.HasKey("Id");

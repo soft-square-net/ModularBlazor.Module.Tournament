@@ -7,7 +7,8 @@ using soft.square.net.WebApi.Modules.Tournament.UseCases.Tournaments;
 namespace soft.square.net.WebApi.Modules.Tournament.UseCases.Fixtures;
 
 /// <summary>One match as the API returns it. A team is null until earlier matches decide it, and then <c>HomeSource</c>/<c>AwaySource</c> say how (<c>winner:3</c>, <c>group:A:1</c>).</summary>
-public sealed record MatchDto(int Round, int Number, int Tie, int Leg, string? Group, int? HomeTeamId, int? AwayTeamId, string? HomeSource, string? AwaySource, bool IsBye);
+public sealed record MatchDto(int Round, int Number, int Tie, int Leg, string? Group, int? HomeTeamId, int? AwayTeamId, string? HomeSource, string? AwaySource, bool IsBye,
+    int Id = 0, int Version = 0, int? HomeScore = null, int? AwayScore = null, int? HomePenalties = null, int? AwayPenalties = null);
 
 /// <summary>One stage with its matches in play order.</summary>
 public sealed record StageDto(string Kind, int Order, int Legs, int Rounds, IReadOnlyList<MatchDto> Matches);
@@ -24,14 +25,15 @@ public sealed record FixtureRequest(string Format, int Legs = 1, int GroupCount 
     internal FixtureOptions ToOptions() => new(Format, Legs, GroupCount, Advancing, ShuffleSeed);
 }
 
-internal static class FixturePlans
+public static class FixturePlans
 {
     public static StageDto ToDto(PlannedStage s) =>
         new(s.Kind, s.Order, s.Legs, s.Rounds, [.. s.Matches.Select(m => new MatchDto(m.Round, m.Number, m.Tie, m.Leg, m.Group, m.HomeTeamId, m.AwayTeamId, m.HomeSource, m.AwaySource, m.IsBye))]);
 
     public static StageDto ToDto(Stage s) =>
         new(s.Kind, s.Order, s.Legs, s.Rounds, [.. s.Matches.OrderBy(m => m.Number).Select(m =>
-            new MatchDto(m.Round, m.Number, m.Tie, m.Leg, m.Group, m.HomeTeamId, m.AwayTeamId, m.HomeSource, m.AwaySource, m.IsBye))]);
+            new MatchDto(m.Round, m.Number, m.Tie, m.Leg, m.Group, m.HomeTeamId, m.AwayTeamId, m.HomeSource, m.AwaySource, m.IsBye,
+                m.Id, m.Version, m.HomeScore, m.AwayScore, m.HomePenalties, m.AwayPenalties))]);
 
     public static async Task<IReadOnlyList<ParticipantNameDto>> Names(IReadRepository<Team> teams, Competition tournament, CancellationToken ct)
     {
@@ -85,6 +87,7 @@ public sealed class SaveFixturesHandler(IRepository<Competition> tournaments, IR
         if (!plan.IsSuccess) return Result<FixturePlanDto>.Invalid(plan.ValidationErrors);
 
         var existing = await stages.ListAsync(new StagesOfSpec(c.TournamentId), ct);
+        if (existing.Any(st => st.Matches.Any(m => m.HasResult))) return Result<FixturePlanDto>.Conflict("Results are recorded; they must be cleared before the fixtures change.");
         if (existing.Count > 0) await stages.DeleteRangeAsync(existing, ct);
         await stages.AddRangeAsync([.. plan.Value.Select(p => Stage.From(c.TournamentId, p))], ct);
 
@@ -122,6 +125,7 @@ public sealed class ClearFixturesHandler(IRepository<Competition> tournaments, I
         if (tournament.Published) return Result.Conflict("Unpublish the tournament before changing its fixtures.");
         var existing = await stages.ListAsync(new StagesOfSpec(c.TournamentId), ct);
         if (existing.Count == 0) return Result.NoContent();
+        if (existing.Any(st => st.Matches.Any(m => m.HasResult))) return Result.Conflict("Results are recorded; they must be cleared before the fixtures change.");
         await stages.DeleteRangeAsync(existing, ct);
         tournament.FixturesChanged(clock.GetUtcNow());
         await tournaments.UpdateAsync(tournament, ct);

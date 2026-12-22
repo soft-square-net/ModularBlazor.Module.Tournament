@@ -183,6 +183,12 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AwayPenalties")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AwayScore")
+                        .HasColumnType("integer");
+
                     b.Property<string>("AwaySource")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
@@ -193,6 +199,12 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<string>("Group")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
+
+                    b.Property<int?>("HomePenalties")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("HomeScore")
+                        .HasColumnType("integer");
 
                     b.Property<string>("HomeSource")
                         .HasMaxLength(32)
@@ -210,6 +222,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("PlayedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Round")
                         .HasColumnType("integer");
 
@@ -225,6 +240,10 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .HasColumnType("integer");
 
                     b.Property<int>("TournamentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.HasKey("Id");

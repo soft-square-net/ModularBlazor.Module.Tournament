@@ -81,10 +81,49 @@ public sealed class FakeApi : HttpMessageHandler
             { "round": 2, "number": 3, "tie": 3, "leg": 1, "group": null, "homeTeamId": null, "awayTeamId": null, "homeSource": "winner:1", "awaySource": "winner:2", "isBye": false } ] } ] }
         """;
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    // Tournament 8: a four-team league with one match played, and a two-team knockout final waiting for its teams.
+    private const string Teams4 = """
+        "teams": [ { "teamId": 1, "nameAr": "الأهلي", "nameEn": "Al Ahly", "shortName": "ALA" }, { "teamId": 2, "nameAr": "الزمالك", "nameEn": "Zamalek", "shortName": "ZSC" },
+                   { "teamId": 3, "nameAr": "بيراميدز", "nameEn": "Pyramids", "shortName": "PYR" }, { "teamId": 4, "nameAr": "المصري", "nameEn": "Masry", "shortName": "MSR" } ]
+        """;
+
+    private static readonly string SavedPlan = "{ \"tournamentId\": 8, \"saved\": true, " + Teams4 + """
+        , "stages": [
+          { "kind": "league", "order": 1, "legs": 1, "rounds": 3, "matches": [
+            { "round": 1, "number": 1, "tie": 1, "leg": 1, "group": null, "homeTeamId": 1, "awayTeamId": 4, "homeSource": null, "awaySource": null, "isBye": false, "id": 11, "version": 1, "homeScore": 2, "awayScore": 1, "homePenalties": null, "awayPenalties": null },
+            { "round": 1, "number": 2, "tie": 2, "leg": 1, "group": null, "homeTeamId": 2, "awayTeamId": 3, "homeSource": null, "awaySource": null, "isBye": false, "id": 12, "version": 0, "homeScore": null, "awayScore": null, "homePenalties": null, "awayPenalties": null } ] },
+          { "kind": "knockout", "order": 2, "legs": 1, "rounds": 1, "matches": [
+            { "round": 1, "number": 1, "tie": 1, "leg": 1, "group": null, "homeTeamId": null, "awayTeamId": null, "homeSource": "group:A:1", "awaySource": "group:B:1", "isBye": false, "id": 13, "version": 0, "homeScore": null, "awayScore": null, "homePenalties": null, "awayPenalties": null } ] } ] }
+        """;
+
+    private static readonly string Standings = "{ \"tournamentId\": 8, \"sport\": \"football\", " + Teams4 + """
+        , "tables": [ { "stageOrder": 1, "kind": "league", "group": null, "rows": [
+            { "rank": 1, "teamId": 1, "played": 1, "won": 1, "drawn": 0, "lost": 0, "goalsFor": 2, "goalsAgainst": 1, "goalDifference": 1, "points": 3 },
+            { "rank": 2, "teamId": 2, "played": 0, "won": 0, "drawn": 0, "lost": 0, "goalsFor": 0, "goalsAgainst": 0, "goalDifference": 0, "points": 0 },
+            { "rank": 3, "teamId": 3, "played": 0, "won": 0, "drawn": 0, "lost": 0, "goalsFor": 0, "goalsAgainst": 0, "goalDifference": 0, "points": 0 },
+            { "rank": 4, "teamId": 4, "played": 1, "won": 0, "drawn": 0, "lost": 1, "goalsFor": 1, "goalsAgainst": 2, "goalDifference": -1, "points": 0 } ] } ] }
+        """;
+
+    public string? LastBody { get; private set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.Content is not null) LastBody = await request.Content.ReadAsStringAsync(cancellationToken);
+        return Answer(request);
+    }
+
+    private HttpResponseMessage Answer(HttpRequestMessage request)
     {
         var path = request.RequestUri!.PathAndQuery;
         Calls.Add((request.Method.Method, path));
+        if (path == "/api/tournament/tournaments/8/fixtures") return Json(SavedPlan);
+        if (path == "/api/tournament/tournaments/8/standings") return Json(Standings);
+        if (path == "/api/tournament/tournaments/8/matches/12/result" && request.Method == HttpMethod.Put) return Json(SavedPlan);
+        return AnswerOthers(request, path);
+    }
+
+    private HttpResponseMessage AnswerOthers(HttpRequestMessage request, string path)
+    {
         var answer = path.StartsWith("/api/tournament/teams?", StringComparison.Ordinal) ? Json(Teams)
             : path.StartsWith("/api/tournament/tournaments?", StringComparison.Ordinal) ? Json(Tournaments)
             : path == "/api/tournament/tournaments/sports" ? Json(Sports)
@@ -92,7 +131,7 @@ public sealed class FakeApi : HttpMessageHandler
             : path == "/api/tournament/tournaments/7/fixtures" && request.Method == HttpMethod.Get ? Json(NoFixtures)
             : path == "/api/tournament/tournaments/7/fixtures/preview" ? Json(Plan)
             : new HttpResponseMessage(HttpStatusCode.NotFound);
-        return Task.FromResult(answer);
+        return answer;
     }
 
     private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK)
