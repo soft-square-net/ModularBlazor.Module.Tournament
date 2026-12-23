@@ -120,7 +120,7 @@
                     <span class="mn-muted">:</span>
                     <input type="number" min="0" class="mn-score" aria-label="@L["Away score"]" @bind="edit.Away" />
                     <span dir="auto">@Side(match.AwayTeamId, match.AwaySource)</span>
-                    @if (stage.Kind == "knockout")
+                    @if (stage.Kind == "knockout" && DecidesTie(stage, match))
                     {
                       <label class="mn-muted"><input type="checkbox" class="mn-aet" @bind="edit.ExtraTime" /> @L["After extra time"]</label>
                       <span class="mn-muted">@L["Penalties"]</span>
@@ -237,6 +237,10 @@
     _standings = standings;
     _edits.Clear(); // a fresh start from what the API holds
   }
+
+  /// <summary>Extra time and penalties belong to the match that settles a tie: a one-leg tie, or the second leg. A first leg never takes them (the server refuses).</summary>
+  private static bool DecidesTie(StageDto stage, MatchDto match) =>
+    match.Leg != 1 || stage.Matches.Count(m => m.Tie == match.Tie) < 2;
 
   private Edit EditOf(MatchDto match)
   {

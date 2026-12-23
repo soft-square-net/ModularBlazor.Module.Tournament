@@ -161,6 +161,20 @@ public sealed class ResultsPageTests : TournamentTestContext
     }
 
     [Fact]
+    public void Extra_time_and_penalties_are_offered_only_on_the_match_that_decides_a_tie()
+    {
+        var cut = Render<Results>(p => p.Add(x => x.Id, 9));
+        cut.WaitForAssertion(() => cut.FindAll("li[data-match]").Count.ShouldBe(3));
+
+        // A first leg decides nothing: no extra time, no shoot-out. The second leg and the one-match final do.
+        cut.Find("li[data-match='1']").QuerySelectorAll(".mn-aet").Length.ShouldBe(0);
+        cut.Find("li[data-match='1']").QuerySelectorAll("input[aria-label='Home penalties']").Length.ShouldBe(0);
+        cut.Find("li[data-match='2']").QuerySelectorAll("input[aria-label='Home penalties']").Length.ShouldBe(1);
+        cut.Find("li[data-match='2']").QuerySelectorAll(".mn-aet").Length.ShouldBe(1);
+        cut.Find("li[data-match='3']").QuerySelectorAll(".mn-aet").Length.ShouldBe(1);
+    }
+
+    [Fact]
     public void In_arabic_every_text_is_arabic() => InCulture("ar", () =>
     {
         var cut = Loaded();
