@@ -2893,6 +2893,16 @@
             "items": {
               "$ref": "#/components/schemas/PublicMatchDto"
             }
+          },
+          "teams": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },

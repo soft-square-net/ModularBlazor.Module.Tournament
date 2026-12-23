@@ -15,10 +15,11 @@ public sealed record PublicTournamentDto(int Id, string Name, string Sport, Date
 /// <summary>
 /// A public tournament page: <see cref="Sections"/> holds the finished HTML fragments by name
 /// (<c>teams</c>, <c>standings</c>, <c>fixtures</c>, <c>bracket</c>, <c>scorers</c>; only those with something to show).
+/// <see cref="Teams"/> are the ids of the teams taking part, in id order: each has a public page at <c>teams/{id}</c>.
 /// <see cref="Stamp"/> grows with every change to the tournament, its fixtures or any result, so a cache can key on it.
 /// </summary>
 public sealed record PublicTournamentPage(int Id, string Name, string Sport, DateOnly? StartsOn, DateOnly? EndsOn, int Stamp, IReadOnlyDictionary<string, string> Sections,
-    IReadOnlyList<PublicMatchDto>? Matches = null);
+    IReadOnlyList<PublicMatchDto>? Matches = null, IReadOnlyList<int>? Teams = null);
 
 /// <summary>A scheduled match as data, for structured data on the page: both teams named in the page's language, when it kicks off (UTC), the score once it is finished.</summary>
 public sealed record PublicMatchDto(int Id, int Round, string Home, string Away, DateTimeOffset KickoffAt, int? HomeScore, int? AwayScore, int Number = 0);
@@ -139,7 +140,8 @@ public sealed class GetPublicTournamentHandler(IReadRepository<Competition> tour
             .OrderBy(m => m.KickoffAt).ThenBy(m => m.Number)
             .Select(m => new PublicMatchDto(m.Id, m.Round, html.TeamName(m.HomeTeamId!.Value), html.TeamName(m.AwayTeamId!.Value), m.KickoffAt!.Value, m.HomeScore, m.AwayScore, m.Number)).ToList();
 
-        return new PublicTournamentPage(tournament.Id, PublicSupport.Name(tournament, q.Language), tournament.Sport, tournament.StartsOn, tournament.EndsOn, PublicSupport.Stamp(tournament, saved), sections, scheduled);
+        return new PublicTournamentPage(tournament.Id, PublicSupport.Name(tournament, q.Language), tournament.Sport, tournament.StartsOn, tournament.EndsOn, PublicSupport.Stamp(tournament, saved), sections, scheduled,
+            [.. tournament.Teams.Select(p => p.TeamId).Distinct().Order()]);
     }
 }
 
