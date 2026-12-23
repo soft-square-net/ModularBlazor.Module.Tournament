@@ -9,6 +9,33 @@ public class CoreRules
 {
     private static readonly DateTimeOffset Now = TestClock.Start;
 
+    [Fact]
+    public void Report_settings_start_off_and_an_on_switch_needs_a_category()
+    {
+        var t = Draft();
+        t.AutoReport.ShouldBeFalse();
+        t.ReportCategoryId.ShouldBeNull();
+        Should.Throw<DomainException>(() => t.SetReportSettings(true, null, Now));
+        Should.Throw<DomainException>(() => t.SetReportSettings(true, "  ", Now));
+        t.AutoReport.ShouldBeFalse();
+        var version = t.Version;
+        t.SetReportSettings(true, " 7b0f3f6e-0c1a-4a52-9d8e-1f0000000003 ", Now);
+        t.AutoReport.ShouldBeTrue();
+        t.ReportCategoryId.ShouldBe("7b0f3f6e-0c1a-4a52-9d8e-1f0000000003");
+        t.Version.ShouldBe(version + 1);
+    }
+
+    [Fact]
+    public void Switching_reports_off_forgets_the_category_and_a_long_id_is_refused()
+    {
+        var t = Draft();
+        t.SetReportSettings(true, "cat-1", Now);
+        t.SetReportSettings(false, "cat-1", Now);
+        t.AutoReport.ShouldBeFalse();
+        t.ReportCategoryId.ShouldBeNull();
+        Should.Throw<DomainException>(() => t.SetReportSettings(true, new string('x', Competition.CategoryIdMaxLength + 1), Now));
+    }
+
     private static Competition Draft() => Competition.Create("user-1", "الدوري", "League", "football", null, null, Now);
 
     [Fact]

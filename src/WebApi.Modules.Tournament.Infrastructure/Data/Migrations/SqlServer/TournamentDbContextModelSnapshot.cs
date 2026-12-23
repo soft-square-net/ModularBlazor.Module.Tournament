@@ -95,6 +95,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AutoReport")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -118,6 +121,10 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
 
                     b.Property<bool>("Published")
                         .HasColumnType("bit");
+
+                    b.Property<string>("ReportCategoryId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Sport")
                         .IsRequired()

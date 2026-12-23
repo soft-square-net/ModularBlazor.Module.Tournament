@@ -143,6 +143,82 @@ public sealed class ResultsPageTests : TournamentTestContext
         knockout.TextContent.ShouldContain("Group A, place 1");
     }
 
+    private IRenderedComponent<Results> LoadedAuto()
+    {
+        Api.AutoReportCategory = "c-sport";
+        var cut = Render<Results>(p => p.Add(x => x.Id, 8));
+        cut.WaitForAssertion(() => cut.FindAll("li[data-match]").Count.ShouldBe(3));
+        return cut;
+    }
+
+    private static void SaveMatch2(IRenderedComponent<Results> cut)
+    {
+        var open = cut.Find("li[data-match='2']");
+        open.QuerySelectorAll("input")[0].Change("3");
+        open.QuerySelectorAll("input")[1].Change("1");
+        cut.Find("li[data-match='2'] button").Click();
+    }
+
+    [Fact]
+    public void With_the_switch_on_saving_a_result_makes_a_draft_report_and_links_it()
+    {
+        var cut = LoadedAuto();
+
+        SaveMatch2(cut);
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/12/report")));
+        Api.Calls.ShouldContain(("POST", "/api/content/posts"));
+        using var post = System.Text.Json.JsonDocument.Parse(Api.PostedReport!);
+        post.RootElement.GetProperty("categoryId").GetString().ShouldBe("c-sport");
+        post.RootElement.GetProperty("postKind").GetString().ShouldBe("post.match-report");
+        post.RootElement.GetProperty("idempotencyKey").GetString().ShouldBe("tournament-8-match-12");
+        post.RootElement.GetProperty("title").GetString().ShouldContain("3–1");
+        using var link = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
+        link.RootElement.GetProperty("publicId").GetString().ShouldBe("rep-abc");
+    }
+
+    [Fact]
+    public void With_the_switch_off_no_report_is_made()
+    {
+        var cut = Loaded();
+
+        SaveMatch2(cut);
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/12/result")));
+        Api.Calls.ShouldNotContain(c => c.Item2.StartsWith("/api/content", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_match_that_already_has_a_report_makes_no_second_one()
+    {
+        Api.ReportOfMatch11 = "post-1";
+        Api.AutoReportCategory = "c-sport";
+        var cut = Render<Results>(p => p.Add(x => x.Id, 8));
+        cut.WaitForAssertion(() => cut.FindAll("li[data-match]").Count.ShouldBe(3));
+        var done = cut.Find("li[data-match='1']");
+        done.QuerySelectorAll("input")[0].Change("4");
+        done.QuerySelectorAll("input")[1].Change("1");
+
+        done.QuerySelector("button")!.Click();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/11/result")));
+        Api.Calls.ShouldNotContain(c => c.Item1 == "POST" && c.Item2 == "/api/content/posts");
+    }
+
+    [Fact]
+    public void When_Content_refuses_the_result_is_still_saved_and_nothing_is_linked()
+    {
+        Api.ContentRefuses = true;
+        var cut = LoadedAuto();
+
+        SaveMatch2(cut);
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/content/posts")));
+        Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/12/result"));
+        Api.Calls.ShouldNotContain(("PUT", "/api/tournament/tournaments/8/matches/12/report"));
+        cut.Find("li[data-match='2']").QuerySelector(".mn-create-report").ShouldNotBeNull();
+    }
+
     [Fact]
     public void Saving_sends_the_scores_and_the_version_of_the_match()
     {

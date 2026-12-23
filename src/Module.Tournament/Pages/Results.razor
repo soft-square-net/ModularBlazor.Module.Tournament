@@ -210,6 +210,8 @@
   private FixturePlanDto? _plan;
   private StandingsDto? _standings;
   private ScorersDto? _scorers;
+  private bool _autoReport;
+  private string? _reportCategory;
   private readonly Dictionary<int, Edit> _edits = [];
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -225,6 +227,7 @@
       var standings = await Api.GetStandingsAsync(Id);
       Show(plan, standings);
       try { _scorers = await Api.GetScorersAsync(Id); } catch (Exception) { _scorers = null; } // the table is a nicety: the page works without it
+      try { var t = await Api.GetTournamentAsync(Id); _autoReport = t.AutoReport == true; _reportCategory = t.ReportCategoryId; } catch (Exception) { _autoReport = false; } // without the settings no report is made
       if (ReportMatch is { } matchId && !string.IsNullOrWhiteSpace(ReportId)
           && plan.Stages.SelectMany(st => st.Matches).FirstOrDefault(m => m.Id == matchId) is { } made)
         EditOf(made).Report = ReportId.Trim();
@@ -274,7 +277,34 @@
       });
       Show(plan, await Api.GetStandingsAsync(Id));
       await MudTail.ToastAsync(L["Result of match {0} saved.", match.Number], "success");
+      await MakeReportAsync(match);
     });
+  }
+
+  /// <summary>
+  /// The tournament's "make a draft report when a result is saved" switch: for a match that had no report, makes the draft in the
+  /// tournament's Content category (as the person who saved the result, so Content's rights apply), links it and says so. The
+  /// result is already saved, so a failure here (Content missing, no author right, a changed category) only says the report was
+  /// not made; the Create report button is still there.
+  /// </summary>
+  private async Task MakeReportAsync(MatchDto before)
+  {
+    if (!_autoReport || string.IsNullOrWhiteSpace(_reportCategory) || before.ReportPublicId is not null) return;
+    var made = _plan?.Stages.SelectMany(st => st.Matches).FirstOrDefault(m => m.Id == before.Id);
+    if (made is null || made.HomeScore is null || made.AwayScore is null || made.ReportPublicId is not null) return;
+    try
+    {
+      var title = $"{Side(made.HomeTeamId, made.HomeSource)} {made.HomeScore}–{made.AwayScore} {Side(made.AwayTeamId, made.AwaySource)}";
+      var publicId = await ContentLink.CreateReportAsync(HttpClients.CreateClient(HttpClientNames.WebApi), _reportCategory, title, Id, made.Id ?? 0);
+      var plan = await Api.SetMatchReportAsync(Id, made.Id ?? 0, new MatchReport { Version = made.Version ?? 0, PublicId = publicId });
+      Show(plan, await Api.GetStandingsAsync(Id));
+      await MudTail.ToastAsync(L["A draft report of match {0} was made and linked.", made.Number], "success");
+    }
+    catch (AccessTokenNotAvailableException) { throw; } // the session ended: RunAsync signs in again
+    catch (Exception)
+    {
+      await MudTail.ToastAsync(L["The result was saved, but the draft report of match {0} could not be made. Use Create report.", made.Number], "warning");
+    }
   }
 
   private async Task SetKickoffAsync(MatchDto match, DateTime? kickoff)

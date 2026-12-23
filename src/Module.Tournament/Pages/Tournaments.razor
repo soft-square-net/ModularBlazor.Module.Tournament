@@ -115,6 +115,33 @@
           </select>
           <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="AddTeamAsync" disabled="@(Busy || _addTeam == 0)">@L["Add team"]</button>
         </div>
+
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Match reports"]</h3>
+        <p class="mud-typography mud-typography-body2 mn-muted">
+          @L["When on, saving a result on the Results page makes a draft report of the match in Content, in the category below, as the person who saved it, and links it. The draft is never published for you."]
+        </p>
+        @if (_categories is null)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted mn-no-content">@L["Content did not answer, so the categories cannot be listed. It needs Module.Content and the right to write there."]</p>
+        }
+        else
+        {
+          <div class="mn-row-actions mn-report-settings">
+            <label class="mn-check">
+              <input type="checkbox" id="mn-auto-report" @bind="_form.AutoReport" />
+              <span>@L["Make a draft report when a result is saved"]</span>
+            </label>
+            <select class="mud-input-slot" id="mn-report-category" @bind="_form.ReportCategoryId" aria-label="@L["Category of the reports"]" disabled="@(!_form.AutoReport)">
+              <option value="">@L["Choose a category"]</option>
+              @foreach (var category in _categories)
+              {
+                <option value="@category.Id" dir="auto">@category.Label</option>
+              }
+            </select>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium mn-save-report-settings" @onclick="SaveReportSettingsAsync"
+                    disabled="@(Busy || (_form.AutoReport && string.IsNullOrEmpty(_form.ReportCategoryId)))">@L["Save report settings"]</button>
+          </div>
+        }
       }
     </section>
   }
@@ -143,6 +170,8 @@
     public DateTime? StartsOn { get; set; }
     public DateTime? EndsOn { get; set; }
     public List<ParticipantDto> Teams { get; set; } = [];
+    public bool AutoReport { get; set; }
+    public string? ReportCategoryId { get; set; }
   }
 
   private IReadOnlyList<object> Columns =>
@@ -161,6 +190,7 @@
   private IReadOnlyList<SportDto> _sports = [new SportDto { Key = "football" }];
   private IReadOnlyList<TeamDto> _teams = [];
   private int _addTeam;
+  private IReadOnlyList<ContentCategory>? _categories; // null: Content did not answer (not installed, or no right)
 
   private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
   private string PagerText => _total == 0 ? "" : L["Page {0} of {1} ({2} tournaments)", _page, LastPage, _total];
@@ -216,13 +246,33 @@
   private static TournamentForm ToForm(TournamentDto t) => new()
   {
     Id = t.Id, Version = t.Version, Published = t.Published, NameAr = t.NameAr, NameEn = t.NameEn, Sport = t.Sport,
-    StartsOn = t.StartsOn?.DateTime, EndsOn = t.EndsOn?.DateTime, Teams = [.. t.Teams],
+    StartsOn = t.StartsOn?.DateTime, EndsOn = t.EndsOn?.DateTime, Teams = [.. t.Teams], AutoReport = t.AutoReport == true, ReportCategoryId = t.ReportCategoryId,
   };
 
   private async Task OpenEditAsync(string id)
   {
     if (!int.TryParse(id, out var tournamentId)) return;
     await RunAsync(async () => _form = ToForm(await Api.GetTournamentAsync(tournamentId)));
+    await LoadCategoriesAsync();
+  }
+
+  /// <summary>Content's categories, for the report settings. Content is optional: when it does not answer the section says so.</summary>
+  private async Task LoadCategoriesAsync()
+  {
+    try { _categories = await ContentLink.CategoriesAsync(HttpClients.CreateClient(HttpClientNames.WebApi)); }
+    catch (Exception) { _categories = null; }
+    StateHasChanged();
+  }
+
+  private async Task SaveReportSettingsAsync()
+  {
+    if (_form?.Id is not int id) return;
+    var form = _form;
+    await RunAsync(async () =>
+    {
+      _form = ToForm(await Api.SetReportSettingsAsync(id, new ReportSettings { Version = form.Version, AutoReport = form.AutoReport, CategoryId = form.ReportCategoryId }));
+      await MudTail.ToastAsync(L["Report settings of tournament #{0} saved.", id], "success");
+    });
   }
 
   private async Task SaveAsync()

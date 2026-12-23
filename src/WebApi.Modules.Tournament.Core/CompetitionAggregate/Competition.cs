@@ -9,6 +9,7 @@ public sealed class Competition : AggregateRoot<int>, ITenantOwned
 {
     public const int NameMaxLength = 160;
     public const int MinTeamsToPublish = 2;
+    public const int CategoryIdMaxLength = 64;
 
     private readonly List<Participant> _teams = [];
 
@@ -22,6 +23,13 @@ public sealed class Competition : AggregateRoot<int>, ITenantOwned
     public DateOnly? StartsOn { get; private set; }
     public DateOnly? EndsOn { get; private set; }
     public bool Published { get; private set; }
+    /// <summary>
+    /// Whether saving a result makes a draft report in Content (done by the Results page, as the person who saved it). It needs
+    /// <see cref="ReportCategoryId"/>: the Content category the draft is written in.
+    /// </summary>
+    public bool AutoReport { get; private set; }
+    /// <summary>The id of the Content category the automatic draft report is written in (at most <see cref="CategoryIdMaxLength"/> characters).</summary>
+    public string? ReportCategoryId { get; private set; }
     public string CreatedBy { get; private set; } = "";
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -42,6 +50,22 @@ public sealed class Competition : AggregateRoot<int>, ITenantOwned
         if (Published && sport is { Length: > 0 } && sport != Sport)
             throw new DomainException("The sport of a published tournament cannot change.");
         SetDetails(nameAr, nameEn, sport, startsOn, endsOn);
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Sets whether results make a draft report, and the Content category it is written in. A switch that is on needs a category;
+    /// a switch that is off forgets it. Counts as a change (the version grows) but is not a public change: nothing is published.
+    /// </summary>
+    public void SetReportSettings(bool autoReport, string? categoryId, DateTimeOffset now)
+    {
+        var category = string.IsNullOrWhiteSpace(categoryId) ? null : categoryId.Trim();
+        if (category is { Length: > CategoryIdMaxLength })
+            throw new DomainException($"The category id is at most {CategoryIdMaxLength} characters.");
+        if (autoReport && category is null)
+            throw new DomainException("Choose the Content category the reports are written in.");
+        AutoReport = autoReport;
+        ReportCategoryId = autoReport ? category : null;
         Touch(now);
     }
 

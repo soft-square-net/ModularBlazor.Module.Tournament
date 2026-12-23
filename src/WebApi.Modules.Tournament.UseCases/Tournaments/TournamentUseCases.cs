@@ -12,14 +12,15 @@ public sealed record ParticipantDto(int TeamId, string NameAr, string NameEn, st
 
 /// <summary>A tournament as the API returns it. <see cref="Version"/> goes back with every change.</summary>
 public sealed record TournamentDto(int Id, string NameAr, string NameEn, string Sport, DateOnly? StartsOn, DateOnly? EndsOn, bool Published,
-    int TeamCount, IReadOnlyList<ParticipantDto> Teams, string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version)
+    int TeamCount, IReadOnlyList<ParticipantDto> Teams, string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version,
+    bool AutoReport = false, string? ReportCategoryId = null)
 {
     public static TournamentDto From(Competition t, IReadOnlyDictionary<int, Team>? teams = null) =>
         new(t.Id, t.NameAr, t.NameEn, t.Sport, t.StartsOn, t.EndsOn, t.Published, t.Teams.Count,
             [.. t.Teams.Select(x => teams is not null && teams.TryGetValue(x.TeamId, out var team)
                 ? new ParticipantDto(x.TeamId, team.NameAr, team.NameEn, team.ShortName)
                 : new ParticipantDto(x.TeamId, "", "", ""))],
-            t.CreatedBy, t.CreatedAt, t.UpdatedAt, t.Version);
+            t.CreatedBy, t.CreatedAt, t.UpdatedAt, t.Version, t.AutoReport, t.ReportCategoryId);
 }
 
 /// <summary>A sport profile as the API returns it (for the sport choice).</summary>
@@ -59,6 +60,26 @@ public sealed class EditTournamentHandler(IRepository<Competition> tournaments, 
         if (tournament.Published)
             events.Publish(TournamentEvents.TournamentChanged, new TournamentPublication(tournament.Id, tournament.Version, tournament.NameAr, tournament.NameEn, tournament.Sport),
                 TournamentEvents.TournamentSubject(tournament.Id));
+        await tournaments.UpdateAsync(tournament, ct);
+        return TournamentDto.From(tournament, await Participants.Load(teams, tournament, ct));
+    }
+}
+
+/// <summary>
+/// Choose whether saving a result makes a draft report in Content, and the Content category it is written in (needed when on).
+/// <paramref name="Version"/> is the version the caller read. Nothing is published: readers see no change.
+/// </summary>
+public sealed record SetReportSettingsCommand(int Id, int Version, bool AutoReport, string? CategoryId) : ICommand<Result<TournamentDto>>;
+
+public sealed class SetReportSettingsHandler(IRepository<Competition> tournaments, IReadRepository<Team> teams, TimeProvider clock)
+    : ICommandHandler<SetReportSettingsCommand, Result<TournamentDto>>
+{
+    public async ValueTask<Result<TournamentDto>> Handle(SetReportSettingsCommand c, CancellationToken ct)
+    {
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionByIdSpec(c.Id), ct);
+        if (tournament is null) return Result<TournamentDto>.NotFound(Checks.NotFound("Tournament", c.Id));
+        if (tournament.Version != c.Version) return Result<TournamentDto>.Conflict(Checks.Stale("Tournament", c.Id, tournament.Version, c.Version));
+        tournament.SetReportSettings(c.AutoReport, c.CategoryId, clock.GetUtcNow());
         await tournaments.UpdateAsync(tournament, ct);
         return TournamentDto.From(tournament, await Participants.Load(teams, tournament, ct));
     }
