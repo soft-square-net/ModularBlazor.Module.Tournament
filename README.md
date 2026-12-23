@@ -38,9 +38,11 @@ The module's id, route prefix and database schema are `tournament`. Its permissi
 - **Team**: Arabic name (required), English name and a short name. Shared by all the tenant's tournaments.
 - **Player** (`players` table): a person on a team's roster, with an Arabic name (required), English name, shirt number (0-99,
   unique in the roster) and position (`goalkeeper`, `defender`, `midfielder`, `forward`, or none). A roster holds at most 60. Only
-  that: no birth date, photo or contact data, on purpose, because players are real people and some are children. A player is not yet
-  tied to goals and cards (those still keep the name as written) and has no public page; both are planned. The Teams page opens a
+  that: no birth date, photo or contact data, on purpose, because players are real people and some are children. A goal or card may name a
+  roster player (see "Match reports"); a team brings a squad to each tournament (the squad endpoints below) and shows it on its public team page. The Teams page opens a
   team's roster, with a form per player and a "paste a list" import (Arabic or English position words, comma, semicolon or tab).
+- **Squad**: the roster players a team brings to one tournament (`squad_members`), each with an optional shirt number for that tournament only.
+  Names only, at most 60, saved as a whole (PUT replaces it). It appears on the public team page and in the page's SportsTeam data; team pages are in the Seo sitemap.
 - **Tournament** (`Competition` in code, because `Tournament` is the module's namespace): one edition, with its
   dates, sport, the participating teams and a published flag. Publishing needs at least two teams, and a published
   tournament keeps its teams and its sport. The tables are `teams`, `tournaments` and `participants`.
@@ -201,7 +203,7 @@ translates media descriptions only). Either would be a new task in Content or Ai
 
 A finished match may list its events: `kind` is `goal`, `penalty`, `own-goal`, `yellow` or `red`; `teamId` is the team of the player
 (one of the match's two); `minute` 1–150; `player` and the optional `assist` (only on a plain `goal`, and not the scorer) are free
-names of at most 80 characters, since the module keeps no squads. The list is saved as a whole with the match `version` (409 if it
+names of at most 80 characters, since a roster player is optional (`playerId`). The list is saved as a whole with the match `version` (409 if it
 moved). Rules (400): the match needs a result; at most 100 events; the goals credited to a side (an own goal credits the other side)
 cannot exceed its score, and correcting a score below the goals already listed is refused. Fewer goals than the score are fine.
 Clearing the result clears its events. Each save sends `tournament.match-events-changed.v1`.
