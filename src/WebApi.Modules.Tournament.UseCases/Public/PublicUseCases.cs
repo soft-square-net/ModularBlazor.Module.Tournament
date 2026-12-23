@@ -51,7 +51,7 @@ public sealed record PublicMatchLineups(PublicTeamLineup? Home, PublicTeamLineup
 public sealed record PublicTeamPage(int TournamentId, int TeamId, string Name, int Stamp, string Html, IReadOnlyList<PublicSquadMember>? Squad = null);
 
 /// <summary>A player of a team's squad, named in the page's language. <c>Position</c> is goalkeeper, defender, midfielder, forward or empty. Names only: nothing else about a player is public.</summary>
-public sealed record PublicSquadMember(string Name, int? ShirtNumber, string Position);
+public sealed record PublicSquadMember(string Name, int? ShirtNumber, string Position, int? Minutes = null, int? Appearances = null);
 
 internal static class PublicSupport
 {
@@ -211,8 +211,10 @@ public sealed class GetPublicTeamHandler(IReadRepository<Competition> tournament
         var html = new PublicHtml(q.Language!, q.ArabicDigits, plan, await PublicSupport.ReportsAsync(reportSource, plan, q.Language, ct));
         var table = StandingsBuilder.Build(tournament, saved).FirstOrDefault(t => t.Rows.Any(r => r.TeamId == q.TeamId));
         var participant = tournament.Teams.First(t => t.TeamId == q.TeamId);
+        var played = participant.Squad.Count == 0 ? [] : await PublicLineups.MinutesOfTeamAsync(stages, tournament, q.TeamId, ct);
         var squad = participant.Squad.Count == 0 ? [] : SquadViews.Members(participant, await players.ListAsync(new PlayersOfTeamSpec(q.TeamId), ct))
-            .Select(m => new PublicSquadMember(PublicSupport.IsArabic(q.Language) || string.IsNullOrEmpty(m.NameEn) ? m.NameAr : m.NameEn, m.ShirtNumber, m.Position)).ToList();
+            .Select(m => new PublicSquadMember(PublicSupport.IsArabic(q.Language) || string.IsNullOrEmpty(m.NameEn) ? m.NameAr : m.NameEn, m.ShirtNumber, m.Position,
+                played.TryGetValue(m.PlayerId, out var p) ? p.Minutes : null, played.TryGetValue(m.PlayerId, out p) ? p.Appearances : null)).ToList();
         return new PublicTeamPage(q.TournamentId, q.TeamId, html.TeamName(q.TeamId), PublicSupport.Stamp(tournament, saved), html.Team(q.TeamId, table, plan.Stages, squad), squad);
     }
 }
@@ -308,6 +310,27 @@ public sealed class GetPublicMatchHandler(IReadRepository<Competition> tournamen
 /// <summary>Builds the public form of a match's line-ups: names in the page's language, shirt numbers as saved, minutes once there is a result.</summary>
 internal static class PublicLineups
 {
+    /// <summary>
+    /// The minutes and appearances of each player of a team over the finished matches of the tournament that have a line-up for it
+    /// (derived on read, like everything about minutes). Empty when the sport works out no minutes or no match has a line-up.
+    /// </summary>
+    public static async Task<Dictionary<int, (int Minutes, int Appearances)>> MinutesOfTeamAsync(IReadRepository<Stage> stages, Competition tournament, int teamId, CancellationToken ct)
+    {
+        var sport = SportProfile.Get(tournament.Sport);
+        var totals = new Dictionary<int, (int Minutes, int Appearances)>();
+        if (sport.RegularMinutes is null) return totals;
+        foreach (var match in (await stages.ListAsync(new StagesWithLineupsReadSpec(tournament.Id), ct)).SelectMany(s => s.Matches))
+        {
+            if (!match.HasResult || (match.HomeTeamId != teamId && match.AwayTeamId != teamId)) continue;
+            foreach (var m in MinutesPlayed.Compute(sport, match, teamId))
+            {
+                var (minutes, appearances) = totals.GetValueOrDefault(m.PlayerId);
+                totals[m.PlayerId] = (minutes + m.Minutes, appearances + 1);
+            }
+        }
+        return totals;
+    }
+
     public static async Task<PublicMatchLineups?> BuildAsync(IReadRepository<Stage> stages, IReadRepository<Player> players, Competition tournament, int matchId,
         int homeTeamId, int awayTeamId, PublicHtml html, bool arabic, CancellationToken ct)
     {

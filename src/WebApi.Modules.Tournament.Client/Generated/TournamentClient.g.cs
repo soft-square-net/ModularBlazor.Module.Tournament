@@ -5166,6 +5166,12 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public string Position { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("minutes")]
+        public int? Minutes { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("appearances")]
+        public int? Appearances { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
