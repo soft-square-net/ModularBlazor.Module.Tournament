@@ -41,6 +41,7 @@ public class PublicTests
         return tournament;
     }
 
+    private readonly IReadRepository<soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate.Player> _players = Substitute.For<IReadRepository<soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate.Player>>();
     private readonly IReportSource _reports = Substitute.For<IReportSource>();
 
     private GetPublicTournamentHandler Page => new(_tournaments, _stages, _teams, _reports);
@@ -220,7 +221,7 @@ public class PublicTests
         var anchors = System.Text.RegularExpressions.Regex.Matches(page.Sections["fixtures"], "<li class=\"tournament-match\" id=\"match-(\\d+)\" data-match=\"\\1\">");
         anchors.Count.ShouldBe(System.Text.RegularExpressions.Regex.Matches(page.Sections["fixtures"], "class=\"tournament-match\"").Count); // every match, the number it is known by
 
-        var team = (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _reports).Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
+        var team = (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _players, _reports).Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
         team.Html.ShouldNotContain("id=\"match-"); // a team list can sit on a page that has the match already
     }
 
@@ -280,7 +281,7 @@ public class PublicTests
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.League));
 
-        var page = (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _reports).Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
+        var page = (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _players, _reports).Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
 
         page.Name.ShouldBe("Team 2");
         System.Text.RegularExpressions.Regex.Matches(page.Html, "class=\"tournament-match\"").Count.ShouldBe(3); // plays the 3 others
@@ -288,13 +289,38 @@ public class PublicTests
     }
 
     [Fact]
+    public async Task A_team_page_lists_its_squad_by_name_in_the_pages_language_and_has_none_when_none_was_chosen()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+        var tournament = (await _tournaments.FirstOrDefaultAsync(new soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.CompetitionReadSpec(1), Ct))!;
+        var handler = new GetPublicTeamHandler(_tournaments, _stages, _teams, _players, _reports);
+        (await handler.Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value.Squad.ShouldBeEmpty();
+
+        var keeper = soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate.Player.Create("u", 2, "حارس <b>", "Keeper <b>", 1, "goalkeeper", DateTimeOffset.UnixEpoch);
+        var other = soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate.Player.Create("u", 2, "لاعب", null, null, null, DateTimeOffset.UnixEpoch);
+        typeof(soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate.Player).GetProperty("Id")!.SetValue(keeper, 11);
+        typeof(soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate.Player).GetProperty("Id")!.SetValue(other, 12);
+        tournament.SetSquad(2, [new(11, null), new(12, 20)], DateTimeOffset.UnixEpoch);
+        _players.ListAsync(Arg.Any<Ardalis.Specification.ISpecification<soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate.Player>>(), Arg.Any<CancellationToken>()).Returns([keeper, other]);
+
+        var en = (await handler.Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
+        en.Squad!.Select(m => (m.Name, m.ShirtNumber, m.Position)).ShouldBe([("Keeper <b>", (int?)1, "goalkeeper"), ("لاعب", 20, "")]); // no English name: the Arabic one
+        en.Html.ShouldContain("Squad");
+        en.Html.ShouldContain("Keeper &lt;b&gt;");
+        en.Html.ShouldNotContain("<b>");
+        var ar = (await handler.Handle(new GetPublicTeamQuery(1, 2, "ar"), Ct)).Value;
+        ar.Squad![0].Name.ShouldBe("حارس <b>");
+        ar.Html.ShouldContain("قائمة اللاعبين");
+    }
+
+    [Fact]
     public async Task A_team_that_is_not_in_the_tournament_or_a_draft_is_not_found()
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.League));
-        (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _reports).Handle(new GetPublicTeamQuery(1, 99, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _players, _reports).Handle(new GetPublicTeamQuery(1, 99, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
 
         Setup(published: false, new FixtureOptions(FixtureFormats.League));
-        (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _reports).Handle(new GetPublicTeamQuery(1, 1, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _players, _reports).Handle(new GetPublicTeamQuery(1, 1, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]

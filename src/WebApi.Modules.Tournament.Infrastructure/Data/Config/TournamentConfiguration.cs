@@ -29,5 +29,17 @@ public sealed class ParticipantConfiguration : IEntityTypeConfiguration<Particip
         entry.ToTable("participants");
         entry.HasKey(t => t.Id);
         entry.HasIndex(t => new { t.TournamentId, t.TeamId }).IsUnique();
+        entry.HasMany(t => t.Squad).WithOne().HasForeignKey(m => m.ParticipantId).OnDelete(DeleteBehavior.Cascade);
+        entry.Navigation(t => t.Squad).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class SquadMemberConfiguration : IEntityTypeConfiguration<SquadMember>
+{
+    public void Configure(EntityTypeBuilder<SquadMember> member)
+    {
+        member.ToTable("squad_members");
+        member.HasKey(m => m.Id);
+        member.HasIndex(m => new { m.ParticipantId, m.PlayerId }).IsUnique();
     }
 }

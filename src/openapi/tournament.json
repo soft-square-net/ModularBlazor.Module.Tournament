@@ -1361,6 +1361,100 @@
         }
       }
     },
+    "/api/tournament/tournaments/{id}/teams/{teamId}/squad": {
+      "get": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "The squad of a team in a tournament, in shirt-number order.",
+        "operationId": "Tournament_GetSquad",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Replaces the squad of a team with these roster players, each with an optional shirt number for this tournament.",
+        "operationId": "Tournament_SetSquad",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/public/tournaments": {
       "get": {
         "tags": [
@@ -2607,6 +2701,29 @@
           }
         }
       },
+      "PublicSquadMember": {
+        "required": [
+          "name",
+          "shirtNumber",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "shirtNumber": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "position": {
+            "type": "string"
+          }
+        }
+      },
       "PublicTeamPage": {
         "required": [
           "tournamentId",
@@ -2634,6 +2751,15 @@
           },
           "html": {
             "type": "string"
+          },
+          "squad": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PublicSquadMember"
+            }
           }
         }
       },
@@ -3030,6 +3156,96 @@
           },
           "hasPenalties": {
             "type": "boolean"
+          }
+        }
+      },
+      "SquadDto": {
+        "required": [
+          "tournamentId",
+          "teamId",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "tournamentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SquadMemberDto"
+            }
+          }
+        }
+      },
+      "SquadLineDto": {
+        "required": [
+          "playerId",
+          "shirtNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shirtNumber": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SquadMemberDto": {
+        "required": [
+          "playerId",
+          "nameAr",
+          "nameEn",
+          "shirtNumber",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "shirtNumber": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "position": {
+            "type": "string"
+          }
+        }
+      },
+      "SquadRequest": {
+        "required": [
+          "players"
+        ],
+        "type": "object",
+        "properties": {
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SquadLineDto"
+            }
           }
         }
       },

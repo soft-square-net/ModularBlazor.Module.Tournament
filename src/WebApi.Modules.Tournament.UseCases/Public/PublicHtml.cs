@@ -26,7 +26,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["team"] = "الفريق", ["P"] = "لعب", ["W"] = "فاز", ["D"] = "تعادل", ["L"] = "خسر", ["GF"] = "له", ["GA"] = "عليه", ["GD"] = "الفارق", ["Pts"] = "نقاط",
         ["group"] = "المجموعة {0}", ["round"] = "الجولة {0}", ["final"] = "النهائي", ["semi"] = "نصف النهائي", ["quarter"] = "ربع النهائي", ["roundof"] = "دور الـ{0}",
         ["vs"] = "ضد", ["bye"] = "يتأهل مباشرة", ["winner"] = "الفائز من المواجهة {0}", ["loser"] = "الخاسر من المواجهة {0}", ["third"] = "المركز الثالث", ["groupplace"] = "المجموعة {0}، المركز {1}", ["pens"] = "ركلات الترجيح", ["aet"] = "بعد الوقت الإضافي", ["live"] = "مباشر",
-        ["leg"] = "المباراة {0}", ["report"] = "تقرير المباراة", ["matches"] = "مباريات الفريق", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
+        ["leg"] = "المباراة {0}", ["report"] = "تقرير المباراة", ["matches"] = "مباريات الفريق", ["squad"] = "قائمة اللاعبين", ["pos-goalkeeper"] = "حارس مرمى", ["pos-defender"] = "مدافع", ["pos-midfielder"] = "لاعب وسط", ["pos-forward"] = "مهاجم", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
         ["scorers"] = "الهدافون", ["player"] = "اللاعب", ["goals"] = "الأهداف", ["assists"] = "الحاسمة",
         ["events"] = "أحداث المباراة", ["ev-goal"] = "هدف", ["ev-penalty"] = "ركلة جزاء", ["ev-own-goal"] = "هدف في مرماه", ["ev-yellow"] = "بطاقة صفراء", ["ev-red"] = "بطاقة حمراء", ["assist"] = "صناعة",
     };
@@ -37,7 +37,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["team"] = "Team", ["P"] = "P", ["W"] = "W", ["D"] = "D", ["L"] = "L", ["GF"] = "GF", ["GA"] = "GA", ["GD"] = "GD", ["Pts"] = "Pts",
         ["group"] = "Group {0}", ["round"] = "Round {0}", ["final"] = "Final", ["semi"] = "Semi-finals", ["quarter"] = "Quarter-finals", ["roundof"] = "Round of {0}",
         ["vs"] = "vs", ["bye"] = "Bye: goes through", ["winner"] = "Winner of tie {0}", ["loser"] = "Loser of tie {0}", ["third"] = "Third place", ["groupplace"] = "Group {0}, place {1}", ["pens"] = "pens", ["aet"] = "a.e.t.", ["live"] = "Live",
-        ["leg"] = "Leg {0}", ["report"] = "Match report", ["matches"] = "Team matches", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
+        ["leg"] = "Leg {0}", ["report"] = "Match report", ["matches"] = "Team matches", ["squad"] = "Squad", ["pos-goalkeeper"] = "Goalkeeper", ["pos-defender"] = "Defender", ["pos-midfielder"] = "Midfielder", ["pos-forward"] = "Forward", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
         ["scorers"] = "Top scorers", ["player"] = "Player", ["goals"] = "Goals", ["assists"] = "Assists",
         ["events"] = "Match events", ["ev-goal"] = "Goal", ["ev-penalty"] = "Penalty", ["ev-own-goal"] = "Own goal", ["ev-yellow"] = "Yellow card", ["ev-red"] = "Red card", ["assist"] = "assist",
     };
@@ -151,12 +151,19 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         return sb.Append("</ol></section>").ToString();
     }
 
-    public string Team(int teamId, StandingsTableDto? table, IEnumerable<StageDto> stages)
+    public string Team(int teamId, StandingsTableDto? table, IEnumerable<StageDto> stages, IReadOnlyList<PublicSquadMember>? squad = null)
     {
         var sb = new StringBuilder($"<section class=\"tournament-team\" data-team=\"{teamId}\"><h2><bdi>{E(TeamName(teamId))}</bdi></h2>");
         var row = table?.Rows.FirstOrDefault(r => r.TeamId == teamId);
         if (row is not null)
             sb.Append($"<p class=\"tournament-team-place\">{E(T("place"))}: {Num(row.Rank)} · {E(T("Pts"))}: {Num(row.Points)} · {E(T("P"))}: {Num(row.Played)} · {E(T("GD"))}: {Num(row.GoalDifference)}</p>");
+        if (squad is { Count: > 0 })
+        {
+            sb.Append($"<h3>{E(T("squad"))}</h3><ul class=\"tournament-squad\">");
+            foreach (var p in squad)
+                sb.Append($"<li>{(p.ShirtNumber is int n ? $"<span class=\"squad-number\">{Num(n)}</span> " : "")}<bdi>{E(p.Name)}</bdi>{(p.Position.Length > 0 ? $" <span class=\"squad-position\">{E(T("pos-" + p.Position))}</span>" : "")}</li>");
+            sb.Append("</ul>");
+        }
         sb.Append($"<h3>{E(T("matches"))}</h3><ol class=\"tournament-round\">");
         foreach (var stage in stages)
             foreach (var m in stage.Matches.Where(m => m.HomeTeamId == teamId || m.AwayTeamId == teamId).OrderBy(m => m.Number))

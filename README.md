@@ -63,6 +63,8 @@ token's tenant). The setting `Tournament:MaxPageSize` (default 100) caps the pag
 | `POST /teams/{teamId}/players` `{ nameAr, nameEn, shirtNumber, position }` | `tournament.manage` | 201; 409 for a shirt number already in the roster or a full roster |
 | `PUT /teams/{teamId}/players/{id}` `{ version, ... }` | `tournament.manage` | 409 if stale or the number is taken |
 | `DELETE /teams/{teamId}/players/{id}?version=` | `tournament.manage` | 204 |
+| `GET /tournaments/{id}/teams/{teamId}/squad` | `tournament.read` | the squad a team brings to this tournament (roster players, names only), in shirt-number order; empty when none was chosen |
+| `PUT /tournaments/{id}/teams/{teamId}/squad` `{ players: [{ playerId, shirtNumber? }] }` | `tournament.manage` | replaces the squad (empty list clears it); 400 for a player not on the team's roster, a repeat, a number used twice or more than 60; the number is for this tournament only, else the roster's |
 | `POST /teams/{teamId}/players/import` `{ text }` | `tournament.manage` | adds a pasted list, all or none: one player per line, "Arabic name, English name, number, position" |
 | `GET /tournaments/sports` | `tournament.read` | the sport profiles |
 | `GET /tournaments?search=&page=&pageSize=` | `tournament.read` | one page, newest first (teams counted, not listed) |
@@ -221,7 +223,7 @@ its fixtures and every result.
 |---|---|
 | `GET /public/tournaments?lang=&page=&pageSize=` | the published tournaments, newest first: id, name in the language, sport, dates, team count |
 | `GET /public/tournaments/{id}?lang=&digits=` | `{ name, sport, startsOn, endsOn, stamp, sections }` with `sections` = finished HTML by name: `teams`, `standings` (a table per group), `fixtures` (league and group rounds), `bracket` (the knockout rounds); only sections with something to show |
-| `GET /public/tournaments/{id}/teams/{teamId}?lang=&digits=` | one team's place in its table and its matches, as HTML |
+| `GET /public/tournaments/{id}/teams/{teamId}?lang=&digits=` | one team's place in its table, its squad (when one was chosen) and its matches, as HTML, plus `squad: [{ name, shirtNumber, position }]` as data (names only; the page's language, the Arabic name when there is no English one) |
 | `GET /public/tournaments/{id}/matches/{number}?lang=&digits=` | one match: `{ tournamentId, tournamentName, number, home, away, homeScore, awayScore, kickoffAt, stamp, html }`, the `html` being the match line (score, extra time, penalties, report link) and its goals and cards by minute; 404 for a draft, an unknown number, a bye or a match whose teams are not known yet |
 | `GET /public/matches?page=&pageSize=` | the published tournaments, newest first (as the list), each as `{ id, numbers }`: the numbers of its matches that have a page of their own (two teams known, not a bye). For the site's sitemap; same paging limits as the list |
 | `GET /public/tournaments/{id}/widgets/{standings\|next\|scorers}?lang=&limit=&team=&digits=` | `{ html, stamp }` for Module.Widgets: the top `limit` rows of each table (1 to 20), or the next `limit` matches not yet played, or the top scorers (`scorers`), of one team when `team` is given; 404 when there is nothing to show |

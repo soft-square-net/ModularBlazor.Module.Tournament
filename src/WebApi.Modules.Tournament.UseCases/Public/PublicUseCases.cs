@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 using soft.square.net.WebApi.Modules.Tournament.UseCases.Fixtures;
 using soft.square.net.WebApi.Modules.Tournament.UseCases.Results;
+using soft.square.net.WebApi.Modules.Tournament.UseCases.Squads;
 
 namespace soft.square.net.WebApi.Modules.Tournament.UseCases.Public;
 
@@ -32,7 +34,10 @@ public sealed record PublicMatchPage(int TournamentId, string TournamentName, in
     DateTimeOffset? KickoffAt, int Stamp, string Html);
 
 /// <summary>A public team page within a tournament.</summary>
-public sealed record PublicTeamPage(int TournamentId, int TeamId, string Name, int Stamp, string Html);
+public sealed record PublicTeamPage(int TournamentId, int TeamId, string Name, int Stamp, string Html, IReadOnlyList<PublicSquadMember>? Squad = null);
+
+/// <summary>A player of a team's squad, named in the page's language. <c>Position</c> is goalkeeper, defender, midfielder, forward or empty. Names only: nothing else about a player is public.</summary>
+public sealed record PublicSquadMember(string Name, int? ShirtNumber, string Position);
 
 internal static class PublicSupport
 {
@@ -174,7 +179,7 @@ public sealed class GetPublicReportMatchHandler(IReadRepository<Competition> tou
 /// <summary>One team's page in a published tournament: its place and its matches.</summary>
 public sealed record GetPublicTeamQuery(int TournamentId, int TeamId, string? Language, bool ArabicDigits = false) : IQuery<Result<PublicTeamPage>>;
 
-public sealed class GetPublicTeamHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams, IReportSource reportSource)
+public sealed class GetPublicTeamHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams, IReadRepository<Player> players, IReportSource reportSource)
     : IQueryHandler<GetPublicTeamQuery, Result<PublicTeamPage>>
 {
     public async ValueTask<Result<PublicTeamPage>> Handle(GetPublicTeamQuery q, CancellationToken ct)
@@ -190,7 +195,10 @@ public sealed class GetPublicTeamHandler(IReadRepository<Competition> tournament
         var plan = new FixturePlanDto(q.TournamentId, saved.Count > 0, [.. saved.Select(FixturePlans.ToDto)], names);
         var html = new PublicHtml(q.Language!, q.ArabicDigits, plan, await PublicSupport.ReportsAsync(reportSource, plan, q.Language, ct));
         var table = StandingsBuilder.Build(tournament, saved).FirstOrDefault(t => t.Rows.Any(r => r.TeamId == q.TeamId));
-        return new PublicTeamPage(q.TournamentId, q.TeamId, html.TeamName(q.TeamId), PublicSupport.Stamp(tournament, saved), html.Team(q.TeamId, table, plan.Stages));
+        var participant = tournament.Teams.First(t => t.TeamId == q.TeamId);
+        var squad = participant.Squad.Count == 0 ? [] : SquadViews.Members(participant, await players.ListAsync(new PlayersOfTeamSpec(q.TeamId), ct))
+            .Select(m => new PublicSquadMember(PublicSupport.IsArabic(q.Language) || string.IsNullOrEmpty(m.NameEn) ? m.NameAr : m.NameEn, m.ShirtNumber, m.Position)).ToList();
+        return new PublicTeamPage(q.TournamentId, q.TeamId, html.TeamName(q.TeamId), PublicSupport.Stamp(tournament, saved), html.Team(q.TeamId, table, plan.Stages, squad), squad);
     }
 }
 

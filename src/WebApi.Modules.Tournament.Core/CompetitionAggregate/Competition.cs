@@ -76,6 +76,17 @@ public sealed class Competition : AggregateRoot<int>, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>
+    /// Replaces the squad a team brings to this tournament. A squad lists roster players (the caller checks they belong to the team),
+    /// each once, with an optional shirt number for this tournament that no one else in the squad wears.
+    /// </summary>
+    public void SetSquad(int teamId, IReadOnlyList<SquadEntry> entries, DateTimeOffset now)
+    {
+        var entry = _teams.FirstOrDefault(t => t.TeamId == teamId) ?? throw new DomainException("The team does not take part.");
+        entry.SetSquad(entries);
+        Touch(now);
+    }
+
     public void RemoveTeam(int teamId, DateTimeOffset now)
     {
         var entry = _teams.FirstOrDefault(t => t.TeamId == teamId) ?? throw new DomainException("The team does not take part.");
@@ -137,4 +148,39 @@ public sealed class Participant : ITenantOwned
     public string TenantId { get; set; } = "";
     public int TournamentId { get; private set; }
     public int TeamId { get; private set; }
+
+    /// <summary>The most players one squad holds.</summary>
+    public const int MaxSquad = 60;
+    public const int MaxShirtNumber = 99;
+
+    private readonly List<SquadMember> _squad = [];
+    public IReadOnlyList<SquadMember> Squad => _squad;
+
+    public void SetSquad(IReadOnlyList<SquadEntry> entries)
+    {
+        if (entries.Count > MaxSquad) throw new DomainException($"A squad holds at most {MaxSquad} players.");
+        if (entries.Select(e => e.PlayerId).Distinct().Count() != entries.Count) throw new DomainException("A player is listed once in a squad.");
+        if (entries.Any(e => e.ShirtNumber is < 0 or > MaxShirtNumber)) throw new DomainException($"The shirt number is 0 to {MaxShirtNumber}.");
+        var numbers = entries.Where(e => e.ShirtNumber is not null).Select(e => e.ShirtNumber).ToList();
+        if (numbers.Distinct().Count() != numbers.Count) throw new DomainException("Two players of the squad cannot wear the same shirt number.");
+        _squad.Clear();
+        _squad.AddRange(entries.Select(e => new SquadMember(e.PlayerId, e.ShirtNumber)));
+    }
+}
+
+/// <summary>One line of a squad as requested: a roster player and the shirt number for this tournament (null keeps the roster's own).</summary>
+public sealed record SquadEntry(int PlayerId, int? ShirtNumber);
+
+/// <summary>A roster player in a team's squad for one tournament.</summary>
+public sealed class SquadMember : ITenantOwned
+{
+    private SquadMember() { } // EF Core
+    public SquadMember(int playerId, int? shirtNumber) { PlayerId = playerId; ShirtNumber = shirtNumber; }
+
+    public int Id { get; private set; }
+    public string TenantId { get; set; } = "";
+    public int ParticipantId { get; private set; }
+    public int PlayerId { get; private set; }
+    /// <summary>The shirt number for this tournament, or null to use the player's roster number.</summary>
+    public int? ShirtNumber { get; private set; }
 }
