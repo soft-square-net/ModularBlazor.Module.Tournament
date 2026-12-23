@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 
@@ -41,10 +42,10 @@ public sealed class EditTeamHandler(IRepository<Team> teams, TimeProvider clock)
     }
 }
 
-/// <summary>Delete a team that takes part in no tournament.</summary>
+/// <summary>Delete a team that takes part in no tournament, with its roster.</summary>
 public sealed record DeleteTeamCommand(int Id, int Version) : ICommand<Result>;
 
-public sealed class DeleteTeamHandler(IRepository<Team> teams, IReadRepository<Competition> tournaments) : ICommandHandler<DeleteTeamCommand, Result>
+public sealed class DeleteTeamHandler(IRepository<Team> teams, IReadRepository<Competition> tournaments, IRepository<Player> players) : ICommandHandler<DeleteTeamCommand, Result>
 {
     public async ValueTask<Result> Handle(DeleteTeamCommand command, CancellationToken ct)
     {
@@ -53,6 +54,8 @@ public sealed class DeleteTeamHandler(IRepository<Team> teams, IReadRepository<C
         if (team.Version != command.Version) return Result.Conflict(Checks.Stale("Team", command.Id, team.Version, command.Version));
         if (await tournaments.AnyAsync(new CompetitionsWithTeamSpec(command.Id), ct))
             return Result.Conflict("The team takes part in a tournament; remove it from there first.");
+        var roster = await players.ListAsync(new PlayersOfTeamSpec(team.Id), ct);
+        if (roster.Count > 0) await players.DeleteRangeAsync(roster, ct);
         await teams.DeleteAsync(team, ct);
         return Result.NoContent();
     }

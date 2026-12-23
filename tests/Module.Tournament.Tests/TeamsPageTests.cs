@@ -46,6 +46,34 @@ public sealed class TeamsPageTests : TournamentTestContext
         cut.FindAll(".mn-actions button").Select(b => b.TextContent.Trim()).ShouldBe(["بحث", "فريق جديد"]);
     });
 
+    [Fact]
+    public void Opening_a_team_shows_its_roster_and_a_pasted_list_is_sent_to_the_import_route()
+    {
+        var cut = Loaded();
+
+        cut.InvokeAsync(() => cut.Instance.GetType().GetMethod("OpenEditAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(cut.Instance, ["1"]));
+        cut.WaitForAssertion(() => cut.FindAll(".mn-roster-row").Count.ShouldBe(2));
+
+        Api.Calls.ShouldContain(("GET", "/api/tournament/teams/1/players"));
+        cut.FindAll(".mn-roster-row")[0].TextContent.ShouldContain("محمد الشناوي");
+        cut.FindAll(".mn-roster-row")[0].TextContent.ShouldContain("Goalkeeper");
+
+        cut.Find("#mn-import").Input("أحمد,,9,مهاجم");
+        cut.Find(".mn-import").Submit();
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/tournament/teams/1/players/import")));
+    }
+
+    [Fact]
+    public void The_roster_is_arabic_in_arabic() => InCulture("ar", () =>
+    {
+        var cut = Loaded();
+        cut.InvokeAsync(() => cut.Instance.GetType().GetMethod("OpenEditAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(cut.Instance, ["1"]));
+        cut.WaitForAssertion(() => cut.FindAll(".mn-roster-row").Count.ShouldBe(2));
+
+        cut.Find("#mn-roster-title").TextContent.ShouldBe("اللاعبون");
+        cut.FindAll(".mn-roster-row")[0].TextContent.ShouldContain("حارس مرمى");
+    });
+
     [Theory]
     [InlineData("en")]
     [InlineData("ar")]

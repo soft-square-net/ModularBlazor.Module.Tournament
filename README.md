@@ -36,6 +36,11 @@ The module's id, route prefix and database schema are `tournament`. Its permissi
   and loss, and extra time and penalties. Football is the default (3 / 1 / 0, extra time, penalties); basketball,
   handball, volleyball, tennis and "other" are there. The profile is a code table, not a database table.
 - **Team**: Arabic name (required), English name and a short name. Shared by all the tenant's tournaments.
+- **Player** (`players` table): a person on a team's roster, with an Arabic name (required), English name, shirt number (0-99,
+  unique in the roster) and position (`goalkeeper`, `defender`, `midfielder`, `forward`, or none). A roster holds at most 60. Only
+  that: no birth date, photo or contact data, on purpose, because players are real people and some are children. A player is not yet
+  tied to goals and cards (those still keep the name as written) and has no public page; both are planned. The Teams page opens a
+  team's roster, with a form per player and a "paste a list" import (Arabic or English position words, comma, semicolon or tab).
 - **Tournament** (`Competition` in code, because `Tournament` is the module's namespace): one edition, with its
   dates, sport, the participating teams and a published flag. Publishing needs at least two teams, and a published
   tournament keeps its teams and its sport. The tables are `teams`, `tournaments` and `participants`.
@@ -53,7 +58,12 @@ token's tenant). The setting `Tournament:MaxPageSize` (default 100) caps the pag
 | `GET /teams/{id}` | `tournament.read` | one team |
 | `POST /teams` `{ nameAr, nameEn, shortName }` | `tournament.manage` | 201 with the team |
 | `PUT /teams/{id}` `{ version, nameAr, nameEn, shortName }` | `tournament.manage` | 409 if stale |
-| `DELETE /teams/{id}?version=` | `tournament.manage` | 204; 409 while the team takes part in a tournament |
+| `DELETE /teams/{id}?version=` | `tournament.manage` | 204; 409 while the team takes part in a tournament; the team's roster goes with it |
+| `GET /teams/{teamId}/players` | `tournament.read` | the team's roster in shirt-number order (no number last) |
+| `POST /teams/{teamId}/players` `{ nameAr, nameEn, shirtNumber, position }` | `tournament.manage` | 201; 409 for a shirt number already in the roster or a full roster |
+| `PUT /teams/{teamId}/players/{id}` `{ version, ... }` | `tournament.manage` | 409 if stale or the number is taken |
+| `DELETE /teams/{teamId}/players/{id}?version=` | `tournament.manage` | 204 |
+| `POST /teams/{teamId}/players/import` `{ text }` | `tournament.manage` | adds a pasted list, all or none: one player per line, "Arabic name, English name, number, position" |
 | `GET /tournaments/sports` | `tournament.read` | the sport profiles |
 | `GET /tournaments?search=&page=&pageSize=` | `tournament.read` | one page, newest first (teams counted, not listed) |
 | `GET /tournaments/{id}` | `tournament.read` | one tournament with its participants |
