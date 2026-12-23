@@ -212,6 +212,19 @@ public class PublicTests
     }
 
     [Fact]
+    public async Task Each_match_on_the_tournament_page_has_an_anchor_but_not_on_a_team_page()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        var page = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value;
+        var anchors = System.Text.RegularExpressions.Regex.Matches(page.Sections["fixtures"], "<li class=\"tournament-match\" id=\"match-(\\d+)\" data-match=\"\\1\">");
+        anchors.Count.ShouldBe(System.Text.RegularExpressions.Regex.Matches(page.Sections["fixtures"], "class=\"tournament-match\"").Count); // every match, the number it is known by
+
+        var team = (await new GetPublicTeamHandler(_tournaments, _stages, _teams, _reports).Handle(new GetPublicTeamQuery(1, 2, "en"), Ct)).Value;
+        team.Html.ShouldNotContain("id=\"match-"); // a team list can sit on a page that has the match already
+    }
+
+    [Fact]
     public async Task A_team_page_has_the_teams_place_and_only_its_matches()
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.League));
