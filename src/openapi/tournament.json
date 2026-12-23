@@ -2826,6 +2826,16 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "teams": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },

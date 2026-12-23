@@ -352,6 +352,8 @@ public class PublicTests
         var row = page.Items.Single();
         row.Numbers.Count.ShouldBe(3); // three teams play three matches, each pair once; byes are not listed
         row.Numbers.ShouldBe(row.Numbers.Distinct().Order().ToList());
+        row.Teams!.Count.ShouldBe(3); // every team of the tournament has a team page
+        row.Teams.ShouldBe(row.Teams.Distinct().Order().ToList());
         (await handler.Handle(new ListPublicMatchesQuery(1, 500), Ct)).Status.ShouldBe(ResultStatus.Invalid);
     }
 
