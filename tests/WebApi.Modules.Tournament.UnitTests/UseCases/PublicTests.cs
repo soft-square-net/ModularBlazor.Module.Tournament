@@ -314,6 +314,22 @@ public class PublicTests
     }
 
     [Fact]
+    public async Task The_match_list_gives_each_published_tournament_the_numbers_of_its_matches_with_two_teams()
+    {
+        var tournament = Setup(published: true, new FixtureOptions(FixtureFormats.League), teams: 3);
+        _tournaments.ListAsync(Arg.Any<ISpecification<Competition>>(), Arg.Any<CancellationToken>()).Returns([tournament]);
+        _tournaments.CountAsync(Arg.Any<ISpecification<Competition>>(), Arg.Any<CancellationToken>()).Returns(1);
+        var handler = new ListPublicMatchesHandler(_tournaments, _stages, Options.Create(new TournamentOptions { MaxPageSize = 50 }));
+
+        var page = (await handler.Handle(new ListPublicMatchesQuery(), Ct)).Value;
+
+        var row = page.Items.Single();
+        row.Numbers.Count.ShouldBe(3); // three teams play three matches, each pair once; byes are not listed
+        row.Numbers.ShouldBe(row.Numbers.Distinct().Order().ToList());
+        (await handler.Handle(new ListPublicMatchesQuery(1, 500), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
     public async Task Editing_a_published_tournament_announces_the_change_and_a_draft_edit_does_not()
     {
         var repo = Substitute.For<IRepository<Competition>>();
