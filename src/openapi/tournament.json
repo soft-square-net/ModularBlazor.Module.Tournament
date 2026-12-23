@@ -1193,6 +1193,47 @@
         }
       }
     },
+    "/api/tournament/public/matches": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The published tournaments, newest first, each with the numbers of its matches that have a page of their own.",
+        "operationId": "Tournament_PublicMatches",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPageOfPublicTournamentMatches"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/public/tournaments/{id}": {
       "get": {
         "tags": [
@@ -2276,6 +2317,26 @@
           }
         }
       },
+      "PublicTournamentMatches": {
+        "required": [
+          "id",
+          "numbers"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
       "PublicTournamentPage": {
         "required": [
           "id",
@@ -2369,6 +2430,35 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PublicTournamentDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultPageOfPublicTournamentMatches": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicTournamentMatches"
             }
           },
           "page": {

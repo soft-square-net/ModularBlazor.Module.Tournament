@@ -19,6 +19,13 @@ public static class PublicEndpoints
             })
             .AllowAnonymous().WithName("Tournament_PublicList").WithSummary("The published tournaments, newest first.");
 
+        pub.MapGet("/matches", async (HttpContext http, ISender sender, CancellationToken ct, int page = 1, int pageSize = 20) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return (await sender.Send(new ListPublicMatchesQuery(page, pageSize), ct)).ToOkResult();
+            })
+            .AllowAnonymous().WithName("Tournament_PublicMatches").WithSummary("The published tournaments, newest first, each with the numbers of its matches that have a page of their own.");
+
         pub.MapGet("/tournaments/{id:int}", async (HttpContext http, int id, ISender sender, CancellationToken ct, string? lang = null, string? digits = null) =>
             {
                 http.Response.Headers.CacheControl = "no-store";
