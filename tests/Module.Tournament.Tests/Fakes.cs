@@ -96,6 +96,15 @@ public sealed class FakeApi : HttpMessageHandler
             { "round": 1, "number": 1, "tie": 1, "leg": 1, "group": null, "homeTeamId": null, "awayTeamId": null, "homeSource": "group:A:1", "awaySource": "group:B:1", "isBye": false, "id": 13, "version": 0, "homeScore": null, "awayScore": null, "homePenalties": null, "awayPenalties": null } ] } ] }
         """;
 
+    // Tournament 9: a four-team knockout over two legs: a semi-final tie (matches 1 and 2) and a one-match final that already has its teams.
+    private static readonly string TwoLegPlan = "{ \"tournamentId\": 9, \"saved\": true, " + Teams4 + """
+        , "stages": [
+          { "kind": "knockout", "order": 1, "legs": 2, "rounds": 2, "awayGoals": true, "matches": [
+            { "round": 1, "number": 1, "tie": 1, "leg": 1, "group": null, "homeTeamId": 1, "awayTeamId": 4, "homeSource": null, "awaySource": null, "isBye": false, "id": 21, "version": 0, "homeScore": null, "awayScore": null, "homePenalties": null, "awayPenalties": null },
+            { "round": 1, "number": 2, "tie": 1, "leg": 2, "group": null, "homeTeamId": 4, "awayTeamId": 1, "homeSource": null, "awaySource": null, "isBye": false, "id": 22, "version": 0, "homeScore": null, "awayScore": null, "homePenalties": null, "awayPenalties": null },
+            { "round": 2, "number": 3, "tie": 2, "leg": 1, "group": null, "homeTeamId": 1, "awayTeamId": 2, "homeSource": null, "awaySource": null, "isBye": false, "id": 23, "version": 0, "homeScore": null, "awayScore": null, "homePenalties": null, "awayPenalties": null } ] } ] }
+        """;
+
     private static readonly string Standings = "{ \"tournamentId\": 8, \"sport\": \"football\", " + Teams4 + """
         , "tables": [ { "stageOrder": 1, "kind": "league", "group": null, "rows": [
             { "rank": 1, "teamId": 1, "played": 1, "won": 1, "drawn": 0, "lost": 0, "goalsFor": 2, "goalsAgainst": 1, "goalDifference": 1, "points": 3 },
@@ -134,6 +143,9 @@ public sealed class FakeApi : HttpMessageHandler
             var plan = ReportOfMatch11 is null ? SavedPlan : SavedPlan.Replace("\"id\": 11, \"version\": 1,", $"\"id\": 11, \"version\": 1, \"reportPublicId\": \"{ReportOfMatch11}\",");
             return Json(EventsListed ? plan.Replace("\"id\": 11, \"version\": 1,", "\"id\": 11, \"version\": 1, " + EventsOfMatch11) : plan);
         }
+        if (path == "/api/tournament/tournaments/9/fixtures") return Json(TwoLegPlan);
+        if (path == "/api/tournament/tournaments/9/standings") return Json(Standings);
+        if (path == "/api/tournament/tournaments/9/scorers") return Json(Scorers);
         if (path == "/api/tournament/tournaments/8/scorers") return Json(Scorers);
         if (path == "/api/tournament/tournaments/8/matches/11/events" && request.Method == HttpMethod.Put) return Json(SavedPlan);
         if (path == "/api/tournament/tournaments/8/standings") return Json(Standings);
