@@ -165,6 +165,10 @@ is the API). The match is linked to the post by its public id only, never to a l
 2. Add the Arabic (or any other) translation to the post in Content. Readers get the post merged with the translation for their language,
    and a translation reaches them with the published post.
 3. The match's link to the report needs no change: it is the same post in every language.
+4. Readers ask for a language with `?culture=` on the post's public address (`GET /api/content/public/{publicId}?culture=fr`); there is no
+   `?lang=`, and an unknown parameter is ignored without an error. Checked in the Arabic demo (Dec 2026): `?culture=fr` returned the
+   translated title, headline and description, and no `culture` returned the post's own text. A translation into the post's *own*
+   language is never served, so check which language the post is tagged with first.
 
 Not built, by choice: translating a report from the Tournament pages, or an automatic translation through the AI module (which today
 translates media descriptions only). Either would be a new task in Content or Ai, not here.
