@@ -19,7 +19,7 @@ public sealed record PublicTournamentPage(int Id, string Name, string Sport, Dat
     IReadOnlyList<PublicMatchDto>? Matches = null);
 
 /// <summary>A scheduled match as data, for structured data on the page: both teams named in the page's language, when it kicks off (UTC), the score once it is finished.</summary>
-public sealed record PublicMatchDto(int Id, int Round, string Home, string Away, DateTimeOffset KickoffAt, int? HomeScore, int? AwayScore);
+public sealed record PublicMatchDto(int Id, int Round, string Home, string Away, DateTimeOffset KickoffAt, int? HomeScore, int? AwayScore, int Number = 0);
 
 /// <summary>The match a report is about: its tournament, both teams named in the page's language, the score once it is finished, the kickoff when scheduled.</summary>
 public sealed record PublicReportMatch(int TournamentId, string TournamentName, int MatchId, string Home, string Away, int? HomeScore, int? AwayScore, DateTimeOffset? KickoffAt);
@@ -104,7 +104,7 @@ public sealed class GetPublicTournamentHandler(IReadRepository<Competition> tour
         var scheduled = plan.Stages.SelectMany(st => st.Matches)
             .Where(m => !m.IsBye && m.KickoffAt is not null && m.HomeTeamId is not null && m.AwayTeamId is not null)
             .OrderBy(m => m.KickoffAt).ThenBy(m => m.Number)
-            .Select(m => new PublicMatchDto(m.Id, m.Round, html.TeamName(m.HomeTeamId!.Value), html.TeamName(m.AwayTeamId!.Value), m.KickoffAt!.Value, m.HomeScore, m.AwayScore)).ToList();
+            .Select(m => new PublicMatchDto(m.Id, m.Round, html.TeamName(m.HomeTeamId!.Value), html.TeamName(m.AwayTeamId!.Value), m.KickoffAt!.Value, m.HomeScore, m.AwayScore, m.Number)).ToList();
 
         return new PublicTournamentPage(tournament.Id, PublicSupport.Name(tournament, q.Language), tournament.Sport, tournament.StartsOn, tournament.EndsOn, PublicSupport.Stamp(tournament, saved), sections, scheduled);
     }

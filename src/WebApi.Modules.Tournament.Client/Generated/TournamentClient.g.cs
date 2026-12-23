@@ -3823,6 +3823,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.Text.Json.Serialization.JsonPropertyName("awayScore")]
         public int? AwayScore { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("number")]
+        public int? Number { get; set; } = 0;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

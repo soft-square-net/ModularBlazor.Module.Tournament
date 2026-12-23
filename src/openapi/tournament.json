@@ -2077,6 +2077,11 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },

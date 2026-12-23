@@ -238,7 +238,7 @@ Module.Content (the link is a page of the same app). The other way (a report sho
 
 A match may be scheduled: `PUT /api/tournament/tournaments/{id}/matches/{matchId}/kickoff` with `{ "version": n, "kickoffAt": "2027-03-05T18:30:00Z" }`
 (null unschedules; needs `tournament.score`; a bye cannot be scheduled; the time is kept in UTC, and the Results page labels its field "UTC").
-The public tournament page then carries `matches`: the scheduled matches whose two teams are known, each with both team names in
+The public tournament page then carries `matches`: the scheduled matches whose two teams are known (each with its `number`, the one of `/matches/{number}`), each with both team names in
 the page's language, the kickoff and, once finished, the score. Module.Site writes one schema.org `SportsEvent` per such match into
 the tournament page's JSON-LD. Changing a kickoff changes the page's `stamp`.
 
