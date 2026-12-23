@@ -13,14 +13,18 @@ namespace soft.square.net.WebApi.Modules.Tournament.Core;
 /// <param name="LossPoints">League points for a loss.</param>
 /// <param name="HasExtraTime">A knockout match can go to extra time.</param>
 /// <param name="HasPenalties">A knockout match can be decided on penalties.</param>
+/// <param name="SideSize">Players of one side on the field at the start; null when the sport has no line-ups here.</param>
+/// <param name="MaxBench">Most players on a side's bench.</param>
+/// <param name="MaxSubstitutions">Most substitutions a side may make in a match; null when the sport sets no cap.</param>
+/// <param name="RegularMinutes">The regular length of a match in minutes (football 90); null when minutes played are not worked out.</param>
 public sealed record SportProfile(string Key, string ScoreUnit, bool AllowsDraw, int WinPoints, int DrawPoints, int LossPoints,
-    bool HasExtraTime, bool HasPenalties)
+    bool HasExtraTime, bool HasPenalties, int? SideSize = null, int MaxBench = 0, int? MaxSubstitutions = null, int? RegularMinutes = null)
 {
     public const string DefaultKey = "football";
 
-    public static SportProfile Football { get; } = new("football", "goals", true, 3, 1, 0, true, true);
-    public static SportProfile Basketball { get; } = new("basketball", "points", false, 2, 0, 1, true, false);
-    public static SportProfile Handball { get; } = new("handball", "goals", true, 2, 1, 0, true, false);
+    public static SportProfile Football { get; } = new("football", "goals", true, 3, 1, 0, true, true, 11, 12, 5, 90);
+    public static SportProfile Basketball { get; } = new("basketball", "points", false, 2, 0, 1, true, false, 5, 7, null, 40);
+    public static SportProfile Handball { get; } = new("handball", "goals", true, 2, 1, 0, true, false, 7, 9, null, 60);
     public static SportProfile Volleyball { get; } = new("volleyball", "sets", false, 3, 0, 0, false, false);
     public static SportProfile Tennis { get; } = new("tennis", "sets", false, 1, 0, 0, false, false);
     /// <summary>Any other sport with a score and the football points; the organiser edits the rules per tournament later.</summary>

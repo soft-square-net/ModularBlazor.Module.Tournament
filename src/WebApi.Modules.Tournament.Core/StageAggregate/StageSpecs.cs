@@ -24,3 +24,23 @@ public sealed class StageOfReportSpec : Specification<Stage>
     public StageOfReportSpec(string reportPublicId) =>
         Query.Where(s => s.Matches.Any(m => m.ReportPublicId == reportPublicId)).Include(s => s.Matches).AsNoTracking();
 }
+
+/// <summary>The stage that holds one match, with its matches' goals, cards, line-ups and substitutions, tracked (to change a line-up).</summary>
+public sealed class StageOfMatchSpec : Specification<Stage>
+{
+    public StageOfMatchSpec(int tournamentId, int matchId) =>
+        Query.Where(s => s.TournamentId == tournamentId && s.Matches.Any(m => m.Id == matchId))
+            .Include(s => s.Matches).ThenInclude(m => m.Events)
+            .Include(s => s.Matches).ThenInclude(m => m.Lineup)
+            .Include(s => s.Matches).ThenInclude(m => m.Substitutions);
+}
+
+/// <summary>The same as <see cref="StageOfMatchSpec"/>, untracked (to read a line-up).</summary>
+public sealed class StageOfMatchReadSpec : Specification<Stage>
+{
+    public StageOfMatchReadSpec(int tournamentId, int matchId) =>
+        Query.Where(s => s.TournamentId == tournamentId && s.Matches.Any(m => m.Id == matchId))
+            .Include(s => s.Matches).ThenInclude(m => m.Events)
+            .Include(s => s.Matches).ThenInclude(m => m.Lineup)
+            .Include(s => s.Matches).ThenInclude(m => m.Substitutions).AsNoTracking();
+}

@@ -36,6 +36,10 @@ public sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         match.HasIndex(m => m.TournamentId);
         match.HasMany(m => m.Events).WithOne().HasForeignKey(e => e.MatchId).OnDelete(DeleteBehavior.Cascade);
         match.Navigation(m => m.Events).UsePropertyAccessMode(PropertyAccessMode.Field);
+        match.HasMany(m => m.Lineup).WithOne().HasForeignKey(e => e.MatchId).OnDelete(DeleteBehavior.Cascade);
+        match.Navigation(m => m.Lineup).UsePropertyAccessMode(PropertyAccessMode.Field);
+        match.HasMany(m => m.Substitutions).WithOne().HasForeignKey(e => e.MatchId).OnDelete(DeleteBehavior.Cascade);
+        match.Navigation(m => m.Substitutions).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
@@ -50,6 +54,30 @@ public sealed class MatchEventConfiguration : IEntityTypeConfiguration<MatchEven
         e.Property(x => x.Assist).HasMaxLength(MatchEvent.MaxPlayerLength);
         e.HasIndex(x => x.MatchId);
         e.HasIndex(x => x.PlayerId);
+        e.HasIndex(x => x.TournamentId);
+    }
+}
+
+public sealed class LineupEntryConfiguration : IEntityTypeConfiguration<LineupEntry>
+{
+    public void Configure(EntityTypeBuilder<LineupEntry> e)
+    {
+        e.ToTable("match_lineup_entries");
+        e.HasKey(x => x.Id);
+        e.Property(x => x.Role).HasMaxLength(16);
+        e.HasIndex(x => new { x.MatchId, x.TeamId, x.PlayerId }).IsUnique();
+        e.HasIndex(x => x.TournamentId);
+        e.HasIndex(x => x.PlayerId);
+    }
+}
+
+public sealed class SubstitutionConfiguration : IEntityTypeConfiguration<Substitution>
+{
+    public void Configure(EntityTypeBuilder<Substitution> e)
+    {
+        e.ToTable("match_substitutions");
+        e.HasKey(x => x.Id);
+        e.HasIndex(x => x.MatchId);
         e.HasIndex(x => x.TournamentId);
     }
 }
