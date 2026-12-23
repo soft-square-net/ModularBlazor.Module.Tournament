@@ -182,6 +182,38 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.ToTable("participants", "tournament");
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.SquadMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PlayerId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ShirtNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ParticipantId", "PlayerId")
+                        .IsUnique();
+
+                    b.ToTable("squad_members", "tournament");
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate.Player", b =>
                 {
                     b.Property<int>("Id")
@@ -504,6 +536,15 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.SquadMember", b =>
+                {
+                    b.HasOne("soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.Participant", null)
+                        .WithMany("Squad")
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.Match", b =>
                 {
                     b.HasOne("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.Stage", null)
@@ -534,6 +575,11 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.Competition", b =>
                 {
                     b.Navigation("Teams");
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.Participant", b =>
+                {
+                    b.Navigation("Squad");
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate.Match", b =>

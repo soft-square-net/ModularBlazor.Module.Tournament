@@ -28,6 +28,7 @@ public sealed class TournamentDbContext(DbContextOptions<TournamentDbContext> op
     public DbSet<Player> Players => Set<Player>();
     public DbSet<Competition> Tournaments => Set<Competition>();
     public DbSet<Participant> Participants => Set<Participant>();
+    public DbSet<SquadMember> SquadMembers => Set<SquadMember>();
     public DbSet<Stage> Stages => Set<Stage>();
     public DbSet<Match> Matches => Set<Match>();
     public DbSet<MatchEvent> MatchEvents => Set<MatchEvent>();

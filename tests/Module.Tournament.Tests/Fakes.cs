@@ -56,6 +56,10 @@ public sealed class FakeApi : HttpMessageHandler
         { "id": 1, "nameAr": "الأهلي", "nameEn": "Al Ahly", "shortName": "ALA", "createdBy": "u1", "createdAt": "2026-11-30T09:00:00Z", "updatedAt": "2026-11-30T09:00:00Z", "version": 3 }
         """;
 
+    private const string Squad = """
+        { "tournamentId": 8, "teamId": 1, "members": [ { "playerId": 5, "nameAr": "محمد الشناوي", "nameEn": "Mohamed El Shenawy", "shirtNumber": 1, "position": "goalkeeper" } ] }
+        """;
+
     private const string Players = """
         [ { "id": 5, "teamId": 1, "nameAr": "محمد الشناوي", "nameEn": "Mohamed El Shenawy", "shirtNumber": 1, "position": "goalkeeper", "updatedAt": "2026-12-01T09:00:00Z", "version": 0 },
           { "id": 6, "teamId": 1, "nameAr": "حسين الشحات", "nameEn": "", "shirtNumber": null, "position": "", "updatedAt": "2026-12-01T09:00:00Z", "version": 2 } ]
@@ -200,6 +204,8 @@ public sealed class FakeApi : HttpMessageHandler
             : path == "/api/tournament/teams/1/players" && request.Method == HttpMethod.Get ? Json(Players)
             : path == "/api/tournament/teams/1/players" && request.Method == HttpMethod.Post ? new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{ \"id\": 7, \"teamId\": 1, \"nameAr\": \"x\", \"nameEn\": \"\", \"shirtNumber\": null, \"position\": \"\", \"updatedAt\": \"2026-12-01T09:00:00Z\", \"version\": 0 }", Encoding.UTF8, "application/json") }
             : path == "/api/tournament/teams/1/players/import" && request.Method == HttpMethod.Post ? Json(Players)
+            : path == "/api/tournament/tournaments/8/teams/1/squad" && request.Method == HttpMethod.Get ? Json(Squad)
+            : path == "/api/tournament/tournaments/8/teams/1/squad" && request.Method == HttpMethod.Put ? Json(Squad)
             : path.StartsWith("/api/tournament/tournaments?", StringComparison.Ordinal) ? Json(Tournaments)
             : path == "/api/tournament/tournaments/sports" ? Json(Sports)
             : path == "/api/tournament/tournaments/7" ? Json(Tournament)

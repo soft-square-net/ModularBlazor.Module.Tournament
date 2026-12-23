@@ -1,0 +1,138 @@
+@page "/tournament/squads/{Id:int}"
+@inherits TournamentPageBase
+@*
+  The squad each team brings to a tournament: pick a team, tick the players of its roster who play in this tournament, and
+  optionally give each a shirt number for this tournament. Saving sends the whole squad to PUT .../teams/{teamId}/squad.
+  A squad is chosen only from the team's roster (names only). Reading needs tournament.read, saving tournament.manage.
+  Every text goes through L; names are dir="auto"; the layout uses logical properties, so it mirrors in right-to-left.
+*@
+<PageHeader Title="@L["Squads"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Choose the players of each team who take part in this tournament. Players come from the team's roster; a shirt number given here is used only in this tournament."]
+    </p>
+    <div class="mn-actions">
+      <a class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" href="tournament">@L["Tournaments"]</a>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_teams.Count == 0)
+  {
+    @if (_loaded)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["This tournament has no teams yet."]</p>
+    }
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <label class="mn-field">
+        <span>@L["Team"]</span>
+        <select class="mn-squad-team" dir="auto" value="@_teamId" @onchange="e => ChooseTeamAsync(e.Value?.ToString())">
+          <option value="0">@L["Choose a team"]</option>
+          @foreach (var t in _teams)
+          {
+            <option value="@t.TeamId">@TeamName(t)</option>
+          }
+        </select>
+      </label>
+
+      @if (_teamId != 0)
+      {
+        @if (_rows.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["This team has no players on its roster yet. Add them on the Teams page."]</p>
+        }
+        else
+        {
+          <table class="mn-squad">
+            <thead>
+              <tr><th scope="col">@L["In the squad"]</th><th scope="col">@L["Player"]</th><th scope="col">@L["Shirt number"]</th></tr>
+            </thead>
+            <tbody>
+              @foreach (var row in _rows)
+              {
+                <tr data-player="@row.Player.Id">
+                  <td><input type="checkbox" class="mn-in-squad" aria-label="@L["In the squad"]" @bind="row.Selected" /></td>
+                  <th scope="row"><bdi>@PlayerName(row.Player)</bdi></th>
+                  <td>
+                    <input type="number" min="0" max="99" class="mn-squad-number" aria-label="@L["Shirt number"]" placeholder="@row.Player.ShirtNumber"
+                           disabled="@(!row.Selected)" @bind="row.Number" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["{0} players in the squad.", _rows.Count(r => r.Selected)]</p>
+          <div class="mn-row-actions">
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small mn-save" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
+          </div>
+        }
+      }
+    </section>
+  }
+</div>
+
+@code {
+  [Parameter] public int Id { get; set; }
+
+  private sealed class Row
+  {
+    public required PlayerDto Player { get; init; }
+    public bool Selected { get; set; }
+    public int? Number { get; set; }
+  }
+
+  private List<ParticipantNameDto> _teams = [];
+  private int _teamId;
+  private bool _loaded;
+  private readonly List<Row> _rows = [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () => _teams = [.. (await Api.GetFixturesAsync(Id)).Teams], toast: false);
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  private async Task ChooseTeamAsync(string? value)
+  {
+    _teamId = int.TryParse(value, out var id) ? id : 0;
+    _rows.Clear();
+    if (_teamId == 0) return;
+    await RunAsync(async () =>
+    {
+      var roster = await Api.ListPlayersAsync(_teamId);
+      var squad = (await Api.GetSquadAsync(Id, _teamId)).Members.ToDictionary(m => m.PlayerId);
+      foreach (var p in roster)
+      {
+        var inSquad = squad.TryGetValue(p.Id, out var member);
+        // The member's number is the one shown (this tournament's, else the roster's); only a number that differs is "own".
+        _rows.Add(new Row { Player = p, Selected = inSquad, Number = inSquad && member!.ShirtNumber != p.ShirtNumber ? member.ShirtNumber : null });
+      }
+    }, toast: false);
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_teamId == 0) return;
+    await RunAsync(async () =>
+    {
+      var lines = _rows.Where(r => r.Selected).Select(r => new SquadLineDto { PlayerId = r.Player.Id, ShirtNumber = r.Number }).ToList();
+      var saved = await Api.SetSquadAsync(Id, _teamId, new SquadRequest { Players = lines });
+      await MudTail.ToastAsync(L["Squad saved: {0} players.", saved.Members.Count], "success");
+    });
+  }
+
+  private static bool Arabic => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+  private static string TeamName(ParticipantNameDto t) => Arabic || string.IsNullOrEmpty(t.NameEn) ? t.NameAr : t.NameEn;
+  private static string PlayerName(PlayerDto p) => Arabic || string.IsNullOrEmpty(p.NameEn) ? p.NameAr : p.NameEn;
+}

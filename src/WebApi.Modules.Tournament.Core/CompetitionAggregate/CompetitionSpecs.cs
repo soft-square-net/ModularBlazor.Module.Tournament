@@ -3,13 +3,13 @@ namespace soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 /// <summary>One tournament with its teams, tracked (for changing it).</summary>
 public sealed class CompetitionByIdSpec : SingleResultSpecification<Competition>
 {
-    public CompetitionByIdSpec(int id) => Query.Where(t => t.Id == id).Include(t => t.Teams);
+    public CompetitionByIdSpec(int id) => Query.Where(t => t.Id == id).Include(t => t.Teams).ThenInclude(p => p.Squad);
 }
 
 /// <summary>One tournament with its teams, untracked (for reading).</summary>
 public sealed class CompetitionReadSpec : SingleResultSpecification<Competition>
 {
-    public CompetitionReadSpec(int id) => Query.Where(t => t.Id == id).Include(t => t.Teams).AsNoTracking();
+    public CompetitionReadSpec(int id) => Query.Where(t => t.Id == id).Include(t => t.Teams).ThenInclude(p => p.Squad).AsNoTracking();
 }
 
 /// <summary>One page of tournaments, newest first, with their teams (for the counts), untracked.</summary>
