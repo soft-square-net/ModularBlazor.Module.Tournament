@@ -12,6 +12,7 @@ public sealed class TournamentConfiguration : IEntityTypeConfiguration<Competiti
         tournament.Property(t => t.NameAr).HasMaxLength(Competition.NameMaxLength);
         tournament.Property(t => t.NameEn).HasMaxLength(Competition.NameMaxLength);
         tournament.Property(t => t.Sport).HasMaxLength(32);
+        tournament.Property(t => t.ReportCategoryId).HasMaxLength(Competition.CategoryIdMaxLength);
         tournament.Property(t => t.CreatedBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         tournament.Property(t => t.Version).IsConcurrencyToken();
 

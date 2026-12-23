@@ -94,6 +94,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
 
                     OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AutoReport")
+                        .HasColumnType("BOOLEAN");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
@@ -117,6 +120,10 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
 
                     b.Property<bool>("Published")
                         .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("ReportCategoryId")
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
 
                     b.Property<string>("Sport")
                         .IsRequired()

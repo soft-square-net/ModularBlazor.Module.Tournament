@@ -155,6 +155,18 @@ post of it and deletes none on the network. A match without a published report m
 report automatically when a result is recorded, and direct drafts in Social from `tournament.result-recorded.v1`. Either would be a new task
 (Content and Tournament, or Social).
 
+### Draft reports made for you
+
+A tournament can make the draft report of a match as soon as its result is saved. On the Tournaments page, open the
+tournament, and under **Match reports** switch it on and choose the Content category the drafts are written in (the list
+comes from Content, so the module needs Module.Content and the right to write there). From then on, saving a result on the
+Results page makes a `post.match-report` draft titled like the score ("Al Ahly 2–1 Zamalek"), as the person who saved it
+(their own sign-in, Content's normal rights), and links it to the match. Nothing is published for you.
+
+- It is off by default, and results entered through the API alone make no report (the page does it, not the server).
+- A match that already has a report gets no second one; saving twice makes one post (the idempotency key is tournament and match).
+- If Content refuses or is missing, the result is still saved and a warning says the report was not made; **Create report** still works.
+
 ### Translating a match report
 
 The module has no translation of its own, and needs none: a **report** is a Content post, and Content keeps a translation of a post per

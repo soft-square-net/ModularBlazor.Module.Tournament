@@ -32,3 +32,4 @@
 .mn-event input[type=text] { inline-size: 12em; }
 .mn-event .mn-minute { inline-size: 4.5em; text-align: center; }
 .mn-events-link { margin-inline-start: 8px; }
+.mn-check { display: inline-flex; gap: 8px; align-items: center; }

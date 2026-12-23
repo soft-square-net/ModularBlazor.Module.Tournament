@@ -12,6 +12,9 @@ public static class TournamentEndpoints
     /// <summary>The body of PUT /tournaments/{id}.</summary>
     public sealed record TournamentEdit(int Version, string NameAr, string? NameEn, string? Sport, DateOnly? StartsOn, DateOnly? EndsOn);
 
+    /// <summary>The body of PUT /tournaments/{id}/report-settings: whether saving a result makes a draft report, and the Content category it is written in.</summary>
+    public sealed record ReportSettings(int Version, bool AutoReport, string? CategoryId);
+
     /// <summary>The body of the participant routes: the version the caller read.</summary>
     public sealed record VersionBody(int Version);
 
@@ -39,6 +42,11 @@ public static class TournamentEndpoints
         tournaments.MapPut("/{id:int}", async Task<Results<Ok<TournamentDto>, ProblemHttpResult>> (int id, TournamentEdit r, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new EditTournamentCommand(id, r.Version, r.NameAr, r.NameEn, r.Sport, r.StartsOn, r.EndsOn), ct)).ToOkResult())
             .RequirePermission(TournamentPermissions.Manage).WithName("Tournament_EditTournament");
+
+        tournaments.MapPut("/{id:int}/report-settings", async Task<Results<Ok<TournamentDto>, ProblemHttpResult>> (int id, ReportSettings r, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SetReportSettingsCommand(id, r.Version, r.AutoReport, r.CategoryId), ct)).ToOkResult())
+            .RequirePermission(TournamentPermissions.Manage).WithName("Tournament_SetReportSettings")
+            .WithSummary("Whether saving a result makes a draft report in Content (done by the Results page), and the Content category it is written in.");
 
         tournaments.MapDelete("/{id:int}", async Task<Results<NoContent, ProblemHttpResult>> (int id, int version, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new DeleteTournamentCommand(id, version), ct)).ToNoContentResult())

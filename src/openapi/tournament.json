@@ -395,6 +395,49 @@
         }
       }
     },
+    "/api/tournament/tournaments/{id}/report-settings": {
+      "put": {
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Whether saving a result makes a draft report in Content (done by the Results page), and the Content category it is written in.",
+        "operationId": "Tournament_SetReportSettings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/tournaments/{id}/teams": {
       "post": {
         "tags": [
@@ -2166,6 +2209,29 @@
           }
         }
       },
+      "ReportSettings": {
+        "required": [
+          "version",
+          "autoReport",
+          "categoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "autoReport": {
+            "type": "boolean"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ResultPageOfPublicTournamentDto": {
         "required": [
           "items",
@@ -2679,6 +2745,16 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "autoReport": {
+            "type": "boolean",
+            "default": false
+          },
+          "reportCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

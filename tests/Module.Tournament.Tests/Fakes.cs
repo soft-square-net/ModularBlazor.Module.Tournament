@@ -64,6 +64,11 @@ public sealed class FakeApi : HttpMessageHandler
           { "key": "basketball", "scoreUnit": "points", "allowsDraw": false, "winPoints": 2, "drawPoints": 0, "lossPoints": 1, "hasExtraTime": true, "hasPenalties": false } ]
         """;
 
+    private const string ContentCategories = """
+        [ { "id": "c-sport", "pressId": "p1", "name": "Sport", "nameEn": "Sport", "nameAr": "رياضة" },
+          { "id": "c-news", "pressId": "p1", "name": "News", "nameEn": "News", "nameAr": "" } ]
+        """;
+
     private const string Tournament = """
         { "id": 7, "nameAr": "الدوري", "nameEn": "League", "sport": "football", "startsOn": null, "endsOn": null, "published": false,
           "teamCount": 4, "teams": [], "createdBy": "u1", "createdAt": "2026-12-01T09:00:00Z", "updatedAt": "2026-12-01T09:00:00Z", "version": 5 }
@@ -122,6 +127,18 @@ public sealed class FakeApi : HttpMessageHandler
 
     public string? LastBody { get; private set; }
 
+    /// <summary>When set, tournament 8 is served with the "make a draft report" switch on, in this Content category.</summary>
+    public string? AutoReportCategory { get; set; }
+
+    /// <summary>When set, Content refuses to make the draft report (403), as for someone without the author right.</summary>
+    public bool ContentRefuses { get; set; }
+
+    /// <summary>When set, Content does not answer at all (404), as when the module is not installed.</summary>
+    public bool ContentMissing { get; set; }
+
+    /// <summary>The body of the last request to make a post in Content.</summary>
+    public string? PostedReport { get; private set; }
+
     /// <summary>When set, match 11 is served with a goal and a card listed.</summary>
     public bool EventsListed { get; set; }
 
@@ -131,6 +148,7 @@ public sealed class FakeApi : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.Content is not null) LastBody = await request.Content.ReadAsStringAsync(cancellationToken);
+        if (request.RequestUri!.AbsolutePath == "/api/content/posts" && request.Method == HttpMethod.Post) PostedReport = LastBody;
         return Answer(request);
     }
 
@@ -149,7 +167,18 @@ public sealed class FakeApi : HttpMessageHandler
         if (path == "/api/tournament/tournaments/8/scorers") return Json(Scorers);
         if (path == "/api/tournament/tournaments/8/matches/11/events" && request.Method == HttpMethod.Put) return Json(SavedPlan);
         if (path == "/api/tournament/tournaments/8/standings") return Json(Standings);
-        if (path == "/api/tournament/tournaments/8/matches/12/result" && request.Method == HttpMethod.Put) return Json(SavedPlan);
+        if (path == "/api/tournament/tournaments/8/matches/12/result" && request.Method == HttpMethod.Put)
+            return Json(AutoReportCategory is null ? SavedPlan
+                : SavedPlan.Replace("\"id\": 12, \"version\": 0, \"homeScore\": null, \"awayScore\": null", "\"id\": 12, \"version\": 1, \"homeScore\": 3, \"awayScore\": 1"));
+        if (path == "/api/tournament/tournaments/8/matches/12/report" && request.Method == HttpMethod.Put) return Json(SavedPlan);
+        if (path == "/api/tournament/tournaments/8" && AutoReportCategory is not null)
+            return Json(Tournament.Replace("\"id\": 7,", "\"id\": 8,").Replace("\"version\": 5 }", $"\"version\": 5, \"autoReport\": true, \"reportCategoryId\": \"{AutoReportCategory}\" }}"));
+        if (path == "/api/content/posts" && request.Method == HttpMethod.Post)
+            return ContentRefuses ? new HttpResponseMessage(HttpStatusCode.Forbidden)
+                : new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{ \"id\": 5, \"publicId\": \"rep-abc\" }", Encoding.UTF8, "application/json") };
+        if (path == "/api/content/categories") return ContentMissing ? new HttpResponseMessage(HttpStatusCode.NotFound) : Json(ContentCategories);
+        if (path == "/api/tournament/tournaments/7/report-settings" && request.Method == HttpMethod.Put)
+            return Json(Tournament.Replace("\"version\": 5 }", "\"version\": 6, \"autoReport\": true, \"reportCategoryId\": \"c-sport\" }"));
         if (path == "/api/tournament/tournaments/8/matches/12/live" && request.Method == HttpMethod.Put) return Json(SavedPlan);
         if (path == "/api/tournament/tournaments/8/matches/11/report" && request.Method == HttpMethod.Put) return Json(SavedPlan);
         return AnswerOthers(request, path);
