@@ -209,6 +209,13 @@ roster) when the line-up is saved, so a later squad change does not rewrite a ma
 takes a player who is on the field off and a bench player who has not played on; nobody comes on twice, and a player who went off does
 not return; football allows five a team (the sport profile: football, handball and basketball have line-ups; the other sports have none).
 
+**In the admin:** the Results page has a "Line-up" link on every match whose two teams are known (before or after the result). It opens
+`tournament/results/{id}/lineup/{matchId}`: for each team its squad for the tournament (its whole roster when none was chosen) is listed
+with a role (not picked, starter or bench), a captain choice for the starters, the counts against the sport's limits, a list of
+substitutions (minute, player off, player on) and, once there is a result, the minutes each player played. Save sends that team only,
+with the match version read; Clear sends an empty line-up. Sports without a side size show "This sport has no line-ups." The sport
+list (`GET /tournaments/sports`) now carries `sideSize`, `maxBench` and `maxSubstitutions` for this.
+
 **Minutes played are never stored.** They are worked out each time the line-up is read, once the match has a result: a starter plays from
 minute 0, a substitute from the minute he came on, until he went off, was sent off (a red card linked to him) or the match ended. The end
 is the sport's regular length (football 90, handball 60, basketball 40), plus 30 when the result is marked extra time, pushed out by a

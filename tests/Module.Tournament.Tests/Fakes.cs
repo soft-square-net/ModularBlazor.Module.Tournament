@@ -45,6 +45,9 @@ public sealed class FakeApi : HttpMessageHandler
 {
     public List<(string Method, string Path)> Calls { get; } = [];
 
+    /// <summary>Team 4 has a roster (the same two players as team 1); off by default, so the other pages see no roster for it.</summary>
+    public bool Team4HasRoster { get; set; }
+
     private const string Teams = """
         { "items": [
             { "id": 2, "nameAr": "الزمالك", "nameEn": "Zamalek", "shortName": "ZSC", "createdBy": "u1", "createdAt": "2026-12-01T09:00:00Z", "updatedAt": "2026-12-01T09:00:00Z", "version": 0 },
@@ -73,8 +76,16 @@ public sealed class FakeApi : HttpMessageHandler
         """;
 
     private const string Sports = """
-        [ { "key": "football", "scoreUnit": "goals", "allowsDraw": true, "winPoints": 3, "drawPoints": 1, "lossPoints": 0, "hasExtraTime": true, "hasPenalties": true },
+        [ { "key": "football", "scoreUnit": "goals", "allowsDraw": true, "winPoints": 3, "drawPoints": 1, "lossPoints": 0, "hasExtraTime": true, "hasPenalties": true, "sideSize": 11, "maxBench": 12, "maxSubstitutions": 5 },
           { "key": "basketball", "scoreUnit": "points", "allowsDraw": false, "winPoints": 2, "drawPoints": 0, "lossPoints": 1, "hasExtraTime": true, "hasPenalties": false } ]
+        """;
+
+    // Match 11 of tournament 8: team 1 announced one starter (player 5, the captain, 90 minutes), team 4 nothing. The match is at version 4 for the line-up.
+    private const string Lineup = """
+        { "tournamentId": 8, "matchId": 11, "version": 4, "hasResult": true,
+          "home": { "teamId": 1, "starters": [ { "playerId": 5, "nameAr": "محمد الشناوي", "nameEn": "Mohamed El Shenawy", "shirtNumber": 1, "position": "goalkeeper", "captain": true } ],
+                    "bench": [], "substitutions": [], "minutes": [ { "playerId": 5, "from": 0, "to": 90, "minutes": 90 } ] },
+          "away": { "teamId": 4, "starters": [], "bench": [], "substitutions": [], "minutes": [] } }
         """;
 
     private const string ContentCategories = """
@@ -205,6 +216,11 @@ public sealed class FakeApi : HttpMessageHandler
             : path == "/api/tournament/teams/1/players" && request.Method == HttpMethod.Post ? new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{ \"id\": 7, \"teamId\": 1, \"nameAr\": \"x\", \"nameEn\": \"\", \"shirtNumber\": null, \"position\": \"\", \"updatedAt\": \"2026-12-01T09:00:00Z\", \"version\": 0 }", Encoding.UTF8, "application/json") }
             : path == "/api/tournament/teams/1/players/import" && request.Method == HttpMethod.Post ? Json(Players)
             : path == "/api/tournament/tournaments/8/teams/1/squad" && request.Method == HttpMethod.Get ? Json(Squad)
+            : path == "/api/tournament/tournaments/8/teams/4/squad" && request.Method == HttpMethod.Get ? Json("""{ "tournamentId": 8, "teamId": 4, "members": [] }""")
+            : path == "/api/tournament/teams/4/players" && request.Method == HttpMethod.Get && Team4HasRoster ? Json(Players)
+            : path == "/api/tournament/tournaments/8/matches/11/lineup" && request.Method == HttpMethod.Get ? Json(Lineup)
+            : path.StartsWith("/api/tournament/tournaments/8/matches/11/lineup/", StringComparison.Ordinal) && request.Method == HttpMethod.Put ? Json(Lineup.Replace("\"version\": 4", "\"version\": 5"))
+            : path == "/api/tournament/tournaments/8" ? Json(Tournament.Replace("\"id\": 7,", "\"id\": 8,"))
             : path == "/api/tournament/tournaments/8/teams/1/squad" && request.Method == HttpMethod.Put ? Json(Squad)
             : path.StartsWith("/api/tournament/tournaments?", StringComparison.Ordinal) ? Json(Tournaments)
             : path == "/api/tournament/tournaments/sports" ? Json(Sports)
