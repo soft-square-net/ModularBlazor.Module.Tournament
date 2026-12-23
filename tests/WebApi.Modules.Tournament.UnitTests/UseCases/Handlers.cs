@@ -2,6 +2,7 @@ using Ardalis.Specification;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
+using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 using soft.square.net.WebApi.Modules.Tournament.UseCases;
@@ -17,6 +18,7 @@ public class Handlers
     private readonly IReadRepository<Team> _teamReader = Substitute.For<IReadRepository<Team>>();
     private readonly IRepository<Competition> _tournaments = Substitute.For<IRepository<Competition>>();
     private readonly IReadRepository<Competition> _tournamentReader = Substitute.For<IReadRepository<Competition>>();
+    private readonly IRepository<Player> _players = Substitute.For<IRepository<Player>>();
     private readonly IReadRepository<Stage> _stages = Substitute.For<IReadRepository<Stage>>();
     private readonly IAccessScopes _access = Substitute.For<IAccessScopes>();
     private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
@@ -29,6 +31,7 @@ public class Handlers
     {
         var team = Team.Create("user-1", "الأهلي", "Al Ahly", "ALA", _clock.Now);
         for (var i = 0; i < version; i++) team.Edit("الأهلي", "Al Ahly", "ALA", _clock.Now);
+        _players.ListAsync(Arg.Any<ISpecification<Player>>(), Arg.Any<CancellationToken>()).Returns([]);
         _teams.FirstOrDefaultAsync(Arg.Any<ISpecification<Team>>(), Arg.Any<CancellationToken>()).Returns(team);
         _teamReader.FirstOrDefaultAsync(Arg.Any<ISpecification<Team>>(), Arg.Any<CancellationToken>()).Returns(team);
         return team;
@@ -91,7 +94,7 @@ public class Handlers
         StoredTeam();
         _tournamentReader.AnyAsync(Arg.Any<ISpecification<Competition>>(), Arg.Any<CancellationToken>()).Returns(true);
 
-        var result = await new DeleteTeamHandler(_teams, _tournamentReader).Handle(new DeleteTeamCommand(1, 0), Ct);
+        var result = await new DeleteTeamHandler(_teams, _tournamentReader, _players).Handle(new DeleteTeamCommand(1, 0), Ct);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
         await _teams.DidNotReceiveWithAnyArgs().DeleteAsync(default!, Ct);
@@ -103,7 +106,7 @@ public class Handlers
         var team = StoredTeam();
         _tournamentReader.AnyAsync(Arg.Any<ISpecification<Competition>>(), Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await new DeleteTeamHandler(_teams, _tournamentReader).Handle(new DeleteTeamCommand(1, 0), Ct);
+        var result = await new DeleteTeamHandler(_teams, _tournamentReader, _players).Handle(new DeleteTeamCommand(1, 0), Ct);
 
         result.Status.ShouldBe(ResultStatus.NoContent);
         await _teams.Received(1).DeleteAsync(team, Ct);

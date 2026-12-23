@@ -52,6 +52,15 @@ public sealed class FakeApi : HttpMessageHandler
           ], "page": 1, "pageSize": 20, "total": 2 }
         """;
 
+    private const string Team1 = """
+        { "id": 1, "nameAr": "الأهلي", "nameEn": "Al Ahly", "shortName": "ALA", "createdBy": "u1", "createdAt": "2026-11-30T09:00:00Z", "updatedAt": "2026-11-30T09:00:00Z", "version": 3 }
+        """;
+
+    private const string Players = """
+        [ { "id": 5, "teamId": 1, "nameAr": "محمد الشناوي", "nameEn": "Mohamed El Shenawy", "shirtNumber": 1, "position": "goalkeeper", "updatedAt": "2026-12-01T09:00:00Z", "version": 0 },
+          { "id": 6, "teamId": 1, "nameAr": "حسين الشحات", "nameEn": "", "shirtNumber": null, "position": "", "updatedAt": "2026-12-01T09:00:00Z", "version": 2 } ]
+        """;
+
     private const string Tournaments = """
         { "items": [
             { "id": 7, "nameAr": "الدوري", "nameEn": "League", "sport": "football", "startsOn": "2027-01-01", "endsOn": null, "published": false,
@@ -187,6 +196,10 @@ public sealed class FakeApi : HttpMessageHandler
     private HttpResponseMessage AnswerOthers(HttpRequestMessage request, string path)
     {
         var answer = path.StartsWith("/api/tournament/teams?", StringComparison.Ordinal) ? Json(Teams)
+            : path == "/api/tournament/teams/1" && request.Method == HttpMethod.Get ? Json(Team1)
+            : path == "/api/tournament/teams/1/players" && request.Method == HttpMethod.Get ? Json(Players)
+            : path == "/api/tournament/teams/1/players" && request.Method == HttpMethod.Post ? new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("{ \"id\": 7, \"teamId\": 1, \"nameAr\": \"x\", \"nameEn\": \"\", \"shirtNumber\": null, \"position\": \"\", \"updatedAt\": \"2026-12-01T09:00:00Z\", \"version\": 0 }", Encoding.UTF8, "application/json") }
+            : path == "/api/tournament/teams/1/players/import" && request.Method == HttpMethod.Post ? Json(Players)
             : path.StartsWith("/api/tournament/tournaments?", StringComparison.Ordinal) ? Json(Tournaments)
             : path == "/api/tournament/tournaments/sports" ? Json(Sports)
             : path == "/api/tournament/tournaments/7" ? Json(Tournament)

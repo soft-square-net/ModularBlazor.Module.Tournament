@@ -72,6 +72,102 @@
           <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
         </div>
       </form>
+
+      @if (_form.Id is not null)
+      {
+        <div class="mn-roster" aria-labelledby="mn-roster-title">
+          <h3 id="mn-roster-title" class="mud-typography mud-typography-subtitle1">@L["Players"]</h3>
+          @if (_players.Count == 0)
+          {
+            <p class="mud-typography mud-typography-body2 mn-muted">@L["No players yet."]</p>
+          }
+          else
+          {
+            <table class="mn-roster-table">
+              <thead>
+                <tr><th>#</th><th>@L["Name (Arabic)"]</th><th>@L["Name (English)"]</th><th>@L["Position"]</th></tr>
+              </thead>
+              <tbody>
+                @foreach (var player in _players)
+                {
+                  var current = player;
+                  <tr class="mn-roster-row" @onclick="() => OpenPlayer(current)">
+                    <td>@current.ShirtNumber</td>
+                    <td dir="auto">@current.NameAr</td>
+                    <td dir="auto">@current.NameEn</td>
+                    <td>@PositionText(current.Position)</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @if (_player is not null)
+          {
+            <form class="mn-form mn-player-form" @onsubmit="SavePlayerAsync" @onsubmit:preventDefault>
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="mn-player-ar">@L["Name (Arabic)"]</label>
+                <div class="mud-input-wrapper">
+                  <input id="mn-player-ar" class="mud-input-slot" dir="rtl" lang="ar" @bind="_player.NameAr" required maxlength="120" />
+                </div>
+              </div>
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="mn-player-en">@L["Name (English)"]</label>
+                <div class="mud-input-wrapper">
+                  <input id="mn-player-en" class="mud-input-slot" dir="ltr" lang="en" @bind="_player.NameEn" maxlength="120" />
+                </div>
+              </div>
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="mn-player-number">@L["Shirt number"]</label>
+                <div class="mud-input-wrapper">
+                  <input id="mn-player-number" type="number" class="mud-input-slot" dir="ltr" min="0" max="99" @bind="_player.ShirtNumber" />
+                </div>
+              </div>
+              <div class="mud-input-control">
+                <label class="mud-input-label" for="mn-player-position">@L["Position"]</label>
+                <div class="mud-input-wrapper">
+                  <select id="mn-player-position" class="mud-input-slot" @bind="_player.Position">
+                    <option value="">@L["Not given"]</option>
+                    @foreach (var position in Positions)
+                    {
+                      <option value="@position">@PositionText(position)</option>
+                    }
+                  </select>
+                </div>
+              </div>
+              <div class="mn-row-actions">
+                <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">
+                  @(_player.Id is null ? L["Add player"] : L["Save player"])
+                </button>
+                @if (_player.Id is not null)
+                {
+                  <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="DeletePlayerAsync" disabled="@Busy">@L["Delete player"]</button>
+                }
+                <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _player = null">@L["Cancel"]</button>
+              </div>
+            </form>
+          }
+          else
+          {
+            <div class="mn-row-actions">
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _player = new PlayerForm()" disabled="@Busy">@L["New player"]</button>
+            </div>
+          }
+
+          <form class="mn-form mn-import" @onsubmit="ImportAsync" @onsubmit:preventDefault>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="mn-import">@L["Paste a list"]</label>
+              <div class="mud-input-wrapper">
+                <textarea id="mn-import" class="mud-input-slot" dir="auto" rows="5" @bind="_importText" @bind:event="oninput"></textarea>
+              </div>
+              <div class="mud-input-helper-text">@L["One player per line: Arabic name, English name, shirt number, position (goalkeeper, defender, midfielder, forward). Only the Arabic name is needed. Nothing is saved if a line is wrong."]</div>
+            </div>
+            <div class="mn-row-actions">
+              <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || string.IsNullOrWhiteSpace(_importText))">@L["Import players"]</button>
+            </div>
+          </form>
+        </div>
+      }
     </section>
   }
 
@@ -100,6 +196,31 @@
     public string? NameEn { get; set; }
     public string? ShortName { get; set; }
   }
+
+  private sealed class PlayerForm
+  {
+    public int? Id { get; init; }
+    public int Version { get; init; }
+    public string NameAr { get; set; } = "";
+    public string? NameEn { get; set; }
+    public int? ShirtNumber { get; set; }
+    public string Position { get; set; } = "";
+  }
+
+  private static readonly string[] Positions = ["goalkeeper", "defender", "midfielder", "forward"];
+
+  private List<PlayerDto> _players = [];
+  private PlayerForm? _player;
+  private string _importText = "";
+
+  private string PositionText(string? position) => position switch
+  {
+    "goalkeeper" => L["Goalkeeper"],
+    "defender" => L["Defender"],
+    "midfielder" => L["Midfielder"],
+    "forward" => L["Forward"],
+    _ => ""
+  };
 
   private IReadOnlyList<object> Columns =>
   [
@@ -157,7 +278,59 @@
     await LoadAsync();
   }
 
-  private void OpenCreate() => _form = new TeamForm();
+  private void OpenCreate()
+  {
+    _form = new TeamForm();
+    _players = [];
+    _player = null;
+  }
+
+  private void OpenPlayer(PlayerDto p) =>
+    _player = new PlayerForm { Id = p.Id, Version = p.Version, NameAr = p.NameAr, NameEn = p.NameEn, ShirtNumber = p.ShirtNumber, Position = p.Position };
+
+  private async Task ReloadPlayersAsync(int teamId) => _players = [.. await Api.ListPlayersAsync(teamId)];
+
+  private async Task SavePlayerAsync()
+  {
+    if (_form?.Id is not int teamId || _player is null) return;
+    var form = _player;
+    await RunAsync(async () =>
+    {
+      var position = string.IsNullOrEmpty(form.Position) ? null : form.Position;
+      if (form.Id is int id)
+        await Api.EditPlayerAsync(teamId, id, new PlayerEdit { Version = form.Version, NameAr = form.NameAr.Trim(), NameEn = form.NameEn, ShirtNumber = form.ShirtNumber, Position = position });
+      else
+        await Api.AddPlayerAsync(teamId, new NewPlayer { NameAr = form.NameAr.Trim(), NameEn = form.NameEn, ShirtNumber = form.ShirtNumber, Position = position });
+      await MudTail.ToastAsync(L["Player saved."], "success");
+      _player = null;
+      await ReloadPlayersAsync(teamId);
+    });
+  }
+
+  private async Task DeletePlayerAsync()
+  {
+    if (_form?.Id is not int teamId || _player?.Id is not int id) return;
+    var version = _player.Version;
+    await RunAsync(async () =>
+    {
+      await Api.DeletePlayerAsync(teamId, id, version);
+      await MudTail.ToastAsync(L["Player deleted."], "success");
+      _player = null;
+      await ReloadPlayersAsync(teamId);
+    });
+  }
+
+  private async Task ImportAsync()
+  {
+    if (_form?.Id is not int teamId) return;
+    await RunAsync(async () =>
+    {
+      var added = await Api.ImportPlayersAsync(teamId, new PlayerImport { Text = _importText });
+      await MudTail.ToastAsync(L["{0} players added.", added.Count], "success");
+      _importText = "";
+      await ReloadPlayersAsync(teamId);
+    });
+  }
 
   private async Task OpenEditAsync(string id)
   {
@@ -166,6 +339,9 @@
     {
       var team = await Api.GetTeamAsync(teamId);
       _form = new TeamForm { Id = team.Id, Version = team.Version, NameAr = team.NameAr, NameEn = team.NameEn, ShortName = team.ShortName };
+      _player = null;
+      _importText = "";
+      _players = [.. await Api.ListPlayersAsync(team.Id)];
     });
   }
 

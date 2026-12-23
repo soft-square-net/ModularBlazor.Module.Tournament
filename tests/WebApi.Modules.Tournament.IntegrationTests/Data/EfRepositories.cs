@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 
@@ -31,6 +32,24 @@ public sealed class EfRepositories : IDisposable
             (await new EfRepository<Team>(acme).GetByIdAsync(saved.Id, Ct))!.TenantId.ShouldBe("acme");
         await using (var globex = _database.For("globex"))
             (await new EfRepository<Team>(globex).GetByIdAsync(saved.Id, Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_roster_is_kept_per_tenant_in_shirt_number_order_with_unnumbered_players_last()
+    {
+        var team = await AddTeamAsync("الأهلي");
+        await using (var acme = _database.For("acme"))
+        {
+            var players = new EfRepository<Player>(acme);
+            await players.AddAsync(Player.Create("user-1", team.Id, "ب", null, null, null, Now), Ct);
+            await players.AddAsync(Player.Create("user-1", team.Id, "أ", null, 10, "forward", Now), Ct);
+            await players.AddAsync(Player.Create("user-1", team.Id, "ج", null, 1, "goalkeeper", Now), Ct);
+        }
+
+        await using (var acme = _database.For("acme"))
+            (await new EfRepository<Player>(acme).ListAsync(new PlayersOfTeamSpec(team.Id), Ct)).Select(p => p.NameAr).ShouldBe(["ج", "أ", "ب"]);
+        await using (var globex = _database.For("globex"))
+            (await new EfRepository<Player>(globex).ListAsync(new PlayersOfTeamSpec(team.Id), Ct)).ShouldBeEmpty();
     }
 
     [Fact]
