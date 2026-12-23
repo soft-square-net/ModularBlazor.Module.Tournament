@@ -61,7 +61,7 @@
                 var role = team.Roles.GetValueOrDefault(c.PlayerId, "");
                 <tr data-player="@c.PlayerId">
                   <td>@c.ShirtNumber</td>
-                  <td dir="auto">@PlayerName(c)</td>
+                  <td dir="auto">@Plain(c)</td>
                   <td>
                     <select class="mn-role" aria-label="@L["Role"]" value="@role" @onchange="e => team.SetRole(c.PlayerId, e.Value?.ToString())">
                       <option value="">@L["Not picked"]</option>
@@ -238,6 +238,8 @@
   }
 
   private static bool Arabic => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+  // The table has a column for the shirt number; the substitution lists have none, so their names carry it.
+  private static string Plain(Candidate c) => Arabic || string.IsNullOrEmpty(c.NameEn) ? c.NameAr : c.NameEn;
   private static string PlayerName(Candidate c) => (c.ShirtNumber is int n ? $"{n} · " : "") + (Arabic || string.IsNullOrEmpty(c.NameEn) ? c.NameAr : c.NameEn);
 
   private string Name(int teamId)
