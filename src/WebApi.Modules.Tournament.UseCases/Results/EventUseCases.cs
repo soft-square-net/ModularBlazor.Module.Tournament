@@ -33,6 +33,9 @@ public sealed class SetMatchEventsHandler(IReadRepository<Competition> tournamen
         if (ResultSupport.Find(all, c.MatchId) is not var (stage, match)) return Result<FixturePlanDto>.NotFound(Checks.NotFound("Match", c.MatchId));
         if (match.Version != c.Version) return Result<FixturePlanDto>.Conflict(Checks.Stale("Match", c.MatchId, match.Version, c.Version));
 
+        // Loads the line-ups of the match's stage into the stage already tracked here (same context), so the rule below can read them.
+        await stages.ListAsync(new StageOfMatchSpec(c.TournamentId, c.MatchId), ct);
+
         var requested = c.Events ?? [];
         var ids = requested.SelectMany(e => new[] { e.PlayerId, e.AssistPlayerId }).OfType<int>().Distinct().ToList();
         var roster = ids.Count == 0 ? [] : (await players.ListAsync(new PlayersByIdsSpec(ids), ct)).ToDictionary(p => p.Id);
@@ -42,6 +45,8 @@ public sealed class SetMatchEventsHandler(IReadRepository<Competition> tournamen
             var scorer = EventPlayers.Link(roster, e.PlayerId, e.TeamId, e.Player);
             var assist = EventPlayers.Link(roster, e.AssistPlayerId, e.TeamId, e.Assist);
             if ((scorer.Error ?? assist.Error) is { } wrong) return Result<FixturePlanDto>.Invalid(new ValidationError("events", wrong));
+            var outside = EventPlayers.OutsideLineup(match, e.TeamId, scorer.Id, roster) ?? EventPlayers.OutsideLineup(match, e.TeamId, assist.Id, roster);
+            if (outside is not null) return Result<FixturePlanDto>.Invalid(new ValidationError("events", outside));
             list.Add(new MatchEvent(e.Kind ?? "", e.TeamId, e.Minute, scorer.Name ?? "", assist.Name, scorer.Id, assist.Id));
         }
         if (EventRules.Validate(match, list) is { } error) return Result<FixturePlanDto>.Invalid(new ValidationError("events", error));
@@ -61,6 +66,18 @@ public sealed class SetMatchEventsHandler(IReadRepository<Competition> tournamen
 /// </summary>
 public static class EventPlayers
 {
+    /// <summary>
+    /// Once a team has a line-up for the match, a goal, assist or card linked to a player of that team must be by someone in it (a
+    /// starter or on the bench). A team with no line-up, and a name typed without a link, are not checked. Null = fine, else a message.
+    /// </summary>
+    public static string? OutsideLineup(Match match, int teamId, int? playerId, IReadOnlyDictionary<int, Player> roster)
+    {
+        if (playerId is not int id) return null;
+        var lineup = match.Lineup.Where(l => l.TeamId == teamId).ToList();
+        if (lineup.Count == 0 || lineup.Any(l => l.PlayerId == id)) return null;
+        return $"{(roster.TryGetValue(id, out var p) ? p.NameAr : "#" + id)} is not in the line-up of this team for this match.";
+    }
+
     public static (int? Id, string? Name, string? Error) Link(IReadOnlyDictionary<int, Player> roster, int? id, int teamId, string? typed)
     {
         if (id is not int playerId) return (null, typed, null);

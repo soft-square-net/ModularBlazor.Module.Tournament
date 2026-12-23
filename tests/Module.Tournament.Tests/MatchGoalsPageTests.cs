@@ -30,6 +30,22 @@ public sealed class MatchGoalsPageTests : TournamentTestContext
     }
 
     [Fact]
+    public void A_team_with_a_lineup_offers_only_its_lineup_players_and_a_team_without_one_its_whole_roster()
+    {
+        Api.EventsListed = true;
+        Api.Team4HasRoster = true;
+
+        var cut = Loaded();
+
+        var rows = cut.FindAll("li.mn-event");
+        // Team 1 announced player 5 only; its roster also has player 6. Team 4 has no line-up: both of its (shared fake) roster players.
+        var home = rows[0].QuerySelector("select.mn-roster-player")!.QuerySelectorAll("option").Where(o => o.GetAttribute("value") is { Length: > 0 }).Select(o => o.GetAttribute("value")).ToList();
+        home.ShouldBe(["5"]);
+        var away = rows[1].QuerySelector("select.mn-roster-player")!.QuerySelectorAll("option").Where(o => o.GetAttribute("value") is { Length: > 0 }).Select(o => o.GetAttribute("value")).ToList();
+        away.ShouldBe(["5", "6"]);
+    }
+
+    [Fact]
     public void A_match_without_a_result_asks_for_the_result_first_and_an_unknown_match_says_so()
     {
         Loaded(12).Markup.ShouldContain("Record the result of the match first.");

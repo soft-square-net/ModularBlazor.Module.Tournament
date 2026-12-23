@@ -29,7 +29,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["leg"] = "المباراة {0}", ["report"] = "تقرير المباراة", ["matches"] = "مباريات الفريق", ["squad"] = "قائمة اللاعبين", ["pos-goalkeeper"] = "حارس مرمى", ["pos-defender"] = "مدافع", ["pos-midfielder"] = "لاعب وسط", ["pos-forward"] = "مهاجم", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
         ["scorers"] = "الهدافون", ["player"] = "اللاعب", ["goals"] = "الأهداف", ["assists"] = "الحاسمة",
         ["events"] = "أحداث المباراة", ["ev-goal"] = "هدف", ["ev-penalty"] = "ركلة جزاء", ["ev-own-goal"] = "هدف في مرماه", ["ev-yellow"] = "بطاقة صفراء", ["ev-red"] = "بطاقة حمراء", ["assist"] = "صناعة",
-        ["lineups"] = "التشكيلات", ["starters"] = "التشكيلة الأساسية", ["bench"] = "الاحتياط", ["subs"] = "التبديلات", ["captain"] = "قائد الفريق", ["suboff"] = "خرج", ["subon"] = "دخل", ["played"] = "لعب {0} دقيقة",
+        ["lineups"] = "التشكيلات", ["starters"] = "التشكيلة الأساسية", ["bench"] = "الاحتياط", ["subs"] = "التبديلات", ["captain"] = "قائد الفريق", ["suboff"] = "خرج", ["subon"] = "دخل", ["played"] = "لعب {0} دقيقة", ["minutes"] = "{0} دقيقة", ["apps"] = "{0} مباراة",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -41,7 +41,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["leg"] = "Leg {0}", ["report"] = "Match report", ["matches"] = "Team matches", ["squad"] = "Squad", ["pos-goalkeeper"] = "Goalkeeper", ["pos-defender"] = "Defender", ["pos-midfielder"] = "Midfielder", ["pos-forward"] = "Forward", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
         ["scorers"] = "Top scorers", ["player"] = "Player", ["goals"] = "Goals", ["assists"] = "Assists",
         ["events"] = "Match events", ["ev-goal"] = "Goal", ["ev-penalty"] = "Penalty", ["ev-own-goal"] = "Own goal", ["ev-yellow"] = "Yellow card", ["ev-red"] = "Red card", ["assist"] = "assist",
-        ["lineups"] = "Line-ups", ["starters"] = "Starting line-up", ["bench"] = "Bench", ["subs"] = "Substitutions", ["captain"] = "Captain", ["suboff"] = "off", ["subon"] = "on", ["played"] = "{0} min played",
+        ["lineups"] = "Line-ups", ["starters"] = "Starting line-up", ["bench"] = "Bench", ["subs"] = "Substitutions", ["captain"] = "Captain", ["suboff"] = "off", ["subon"] = "on", ["played"] = "{0} min played", ["minutes"] = "{0} min", ["apps"] = "{0} apps",
     };
 
     public string T(string key, params object[] args) => string.Format(CultureInfo.InvariantCulture, (_arabic ? Ar : En)[key], args.Select(a => (object)Num(a)).ToArray());
@@ -163,7 +163,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         {
             sb.Append($"<h3>{E(T("squad"))}</h3><ul class=\"tournament-squad\">");
             foreach (var p in squad)
-                sb.Append($"<li>{(p.ShirtNumber is int n ? $"<span class=\"squad-number\">{Num(n)}</span> " : "")}<bdi>{E(p.Name)}</bdi>{(p.Position.Length > 0 ? $" <span class=\"squad-position\">{E(T("pos-" + p.Position))}</span>" : "")}</li>");
+                sb.Append($"<li>{(p.ShirtNumber is int n ? $"<span class=\"squad-number\">{Num(n)}</span> " : "")}<bdi>{E(p.Name)}</bdi>{(p.Position.Length > 0 ? $" <span class=\"squad-position\">{E(T("pos-" + p.Position))}</span>" : "")}{(p.Minutes is int mins ? $" <span class=\"squad-minutes\">{E(T("minutes", mins))}</span>" : "")}{(p.Appearances is int apps ? $" <span class=\"squad-apps\">{E(T("apps", apps))}</span>" : "")}</li>");
             sb.Append("</ul>");
         }
         sb.Append($"<h3>{E(T("matches"))}</h3><ol class=\"tournament-round\">");

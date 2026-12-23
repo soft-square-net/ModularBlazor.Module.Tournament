@@ -12,6 +12,17 @@ public sealed class StagesReadSpec : Specification<Stage>
     public StagesReadSpec(int tournamentId) => Query.Where(s => s.TournamentId == tournamentId).Include(s => s.Matches).ThenInclude(m => m.Events).OrderBy(s => s.Order).AsNoTracking();
 }
 
+/// <summary>The stages of a tournament with their matches' goals, cards, line-ups and substitutions, untracked (to add up minutes played).</summary>
+public sealed class StagesWithLineupsReadSpec : Specification<Stage>
+{
+    public StagesWithLineupsReadSpec(int tournamentId) =>
+        Query.Where(s => s.TournamentId == tournamentId)
+            .Include(s => s.Matches).ThenInclude(m => m.Events)
+            .Include(s => s.Matches).ThenInclude(m => m.Lineup)
+            .Include(s => s.Matches).ThenInclude(m => m.Substitutions)
+            .OrderBy(s => s.Order).AsNoTracking();
+}
+
 /// <summary>Whether a tournament has any stage (cheap: no matches loaded).</summary>
 public sealed class AnyStageSpec : Specification<Stage>
 {

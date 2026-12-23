@@ -150,10 +150,20 @@
   private async Task LoadRostersAsync()
   {
     if (_match is null) return;
+    // A team with a line-up for this match offers only the players in it (the API refuses the others).
+    MatchLineupDto? lineup = null;
+    try { lineup = await Api.GetMatchLineupAsync(Id, MatchId); }
+    catch (Exception) { /* no line-ups for this sport, or not readable: the whole roster is offered */ }
     foreach (var teamId in new[] { _match.HomeTeamId, _match.AwayTeamId }.OfType<int>().Distinct())
     {
       if (_rosters.ContainsKey(teamId)) continue;
-      try { _rosters[teamId] = [.. await Api.ListPlayersAsync(teamId)]; }
+      try
+      {
+        var roster = await Api.ListPlayersAsync(teamId);
+        var side = teamId == _match.HomeTeamId ? lineup?.Home : lineup?.Away;
+        var named = side is null ? null : side.Starters.Concat(side.Bench).Select(p => p.PlayerId).ToHashSet();
+        _rosters[teamId] = named is { Count: > 0 } ? [.. roster.Where(p => named.Contains(p.Id))] : [.. roster];
+      }
       catch (Exception) { _rosters[teamId] = []; }
     }
   }

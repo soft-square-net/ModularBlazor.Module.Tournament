@@ -90,6 +90,38 @@ public class EventHandlers
         await _stages.DidNotReceiveWithAnyArgs().UpdateAsync(default!, Ct);
     }
 
+    private static Player OnRoster(int id, int teamId)
+    {
+        var player = Player.Create("user-1", teamId, $"لاعب {id}", null, id, "midfielder", DateTimeOffset.UnixEpoch);
+        typeof(Player).GetProperty(nameof(Player.Id))!.SetValue(player, id);
+        return player;
+    }
+
+    [Fact]
+    public async Task Once_a_team_has_a_lineup_its_goals_cards_and_assists_must_be_by_players_in_it()
+    {
+        var (_, match) = Setup();
+        Finished(match, 2, 0);
+        var h = match.HomeTeamId!.Value;
+        var a = match.AwayTeamId!.Value;
+        // Home announced players 1 and 2 (starter and bench); player 3 is on the roster but not in the line-up. Away announced nobody.
+        match.ReplaceLineup(h, [new LineupEntry(h, 1, LineupRoles.Starter, 1, true, 0), new LineupEntry(h, 2, LineupRoles.Bench, 2, false, 1)], []);
+        _players.ListAsync(Arg.Any<ISpecification<Player>>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new[] { OnRoster(1, h), OnRoster(2, h), OnRoster(3, h), OnRoster(9, a) }.ToList());
+
+        // Scorer 3 is not in the line-up; so is an assist by 3; a card for 3 too.
+        (await Handler.Handle(new SetMatchEventsCommand(1, match.Id, match.Version, [new("goal", h, 10, "x", null, 3)]), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Handler.Handle(new SetMatchEventsCommand(1, match.Id, match.Version, [new("goal", h, 10, "x", null, 1, 3)]), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await Handler.Handle(new SetMatchEventsCommand(1, match.Id, match.Version, [new("yellow", h, 10, "x", null, 3)]), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        match.Events.ShouldBeEmpty();
+
+        // The starter and the bench player are fine; a name typed without a link is never checked; the team without a line-up takes anyone.
+        var ok = await Handler.Handle(new SetMatchEventsCommand(1, match.Id, match.Version,
+            [new("goal", h, 10, "x", null, 1, 2), new("goal", h, 20, "Typed name", null), new("yellow", a, 30, "x", null, 9)]), Ct);
+        ok.IsSuccess.ShouldBeTrue();
+        match.Events.Count.ShouldBe(3);
+    }
+
     [Fact]
     public async Task More_goals_than_the_score_are_refused_and_an_own_goal_counts_for_the_other_side()
     {

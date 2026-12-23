@@ -327,6 +327,29 @@ public class PublicTests
     }
 
     [Fact]
+    public async Task A_team_page_squad_shows_minutes_and_appearances_from_the_finished_matches_with_a_lineup()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: PlayedWithLineup);
+        var tournament = (await _tournaments.FirstOrDefaultAsync(new soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate.CompetitionReadSpec(1), Ct))!;
+        var stages = await _stages.ListAsync(new StagesWithLineupsReadSpec(1), Ct);
+        var home = stages[0].Matches.First().HomeTeamId!.Value;
+        var away = stages[0].Matches.First().AwayTeamId!.Value;
+        tournament.SetSquad(home, [new(1, null), new(2, null), new(12, null)], DateTimeOffset.UnixEpoch);
+        tournament.SetSquad(away, [new(1, null)], DateTimeOffset.UnixEpoch);
+        var handler = new GetPublicTeamHandler(_tournaments, _stages, _teams, _players, _reports);
+
+        var page = (await handler.Handle(new GetPublicTeamQuery(1, home, "en"), Ct)).Value;
+
+        page.Squad!.Select(m => (m.ShirtNumber, m.Minutes, m.Appearances)).ShouldBe([(1, 90, 1), (2, 60, 1), (12, 30, 1)]); // starter, subbed off at 60, came on at 60
+        page.Html.ShouldContain("<span class=\"squad-minutes\">90 min</span>");
+        page.Html.ShouldContain("<span class=\"squad-apps\">1 apps</span>");
+        var arabic = (await handler.Handle(new GetPublicTeamQuery(1, home, "ar"), Ct)).Value;
+        arabic.Html.ShouldContain("90 دقيقة");
+        // The away team has no line-up in the match: no numbers at all, nothing invented.
+        (await handler.Handle(new GetPublicTeamQuery(1, away, "en"), Ct)).Value.Squad!.ShouldAllBe(m => m.Minutes == null && m.Appearances == null);
+    }
+
+    [Fact]
     public async Task A_team_that_is_not_in_the_tournament_or_a_draft_is_not_found()
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.League));

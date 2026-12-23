@@ -209,6 +209,12 @@ roster) when the line-up is saved, so a later squad change does not rewrite a ma
 takes a player who is on the field off and a bench player who has not played on; nobody comes on twice, and a player who went off does
 not return; football allows five a team (the sport profile: football, handball and basketball have line-ups; the other sports have none).
 
+**Goals and cards follow the line-up.** Once a team has a line-up for a match, a goal, an assist or a card linked to a roster player of that
+team must be by someone in it (starter or bench); otherwise saving the events is refused with the player's name. A team with no line-up, and a
+name typed without a link, are not checked, and the Goals and cards page then offers only the line-up players of such a team. The public
+team page's squad shows each player's minutes and appearances, added up over the finished matches that have a line-up (derived on read;
+nothing is stored).
+
 **In the admin:** the Results page has a "Line-up" link on every match whose two teams are known (before or after the result). It opens
 `tournament/results/{id}/lineup/{matchId}`: for each team its squad for the tournament (its whole roster when none was chosen) is listed
 with a role (not picked, starter or bench), a captain choice for the starters, the counts against the sport's limits, a list of
