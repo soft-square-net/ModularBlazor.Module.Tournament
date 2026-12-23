@@ -353,6 +353,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .HasMaxLength(80)
                         .HasColumnType("NVARCHAR2(80)");
 
+                    b.Property<int?>("AssistPlayerId")
+                        .HasColumnType("NUMBER(10)");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -369,6 +372,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                         .HasMaxLength(80)
                         .HasColumnType("NVARCHAR2(80)");
 
+                    b.Property<int?>("PlayerId")
+                        .HasColumnType("NUMBER(10)");
+
                     b.Property<int>("TeamId")
                         .HasColumnType("NUMBER(10)");
 
@@ -383,6 +389,8 @@ namespace soft.square.net.WebApi.Modules.Tournament.Infrastructure.Data.Migratio
                     b.HasKey("Id");
 
                     b.HasIndex("MatchId");
+
+                    b.HasIndex("PlayerId");
 
                     b.HasIndex("TenantId");
 

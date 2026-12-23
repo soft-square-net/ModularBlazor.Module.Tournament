@@ -3852,6 +3852,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.Text.Json.Serialization.JsonPropertyName("red")]
         public int Red { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("playerId")]
+        public int? PlayerId { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -4033,6 +4036,12 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("assist")]
         public string? Assist { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("playerId")]
+        public int? PlayerId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("assistPlayerId")]
+        public int? AssistPlayerId { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -4905,6 +4914,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("assists")]
         public int Assists { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("playerId")]
+        public int? PlayerId { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

@@ -60,6 +60,44 @@ public sealed class MatchGoalsPageTests : TournamentTestContext
     }
 
     [Fact]
+    public void Picking_a_roster_player_fills_the_name_and_sends_the_id()
+    {
+        var cut = Loaded();
+        cut.Find("button.mn-add").Click();
+        var row = cut.Find("li.mn-event");
+        row.QuerySelector("input.mn-minute")!.Change("12");
+
+        row.QuerySelector("select.mn-roster-player")!.Change("5");
+        cut.Find("li.mn-event input.mn-player").GetAttribute("value").ShouldBe("محمد الشناوي");
+        cut.Find("button.mn-save").Click();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/11/events")));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
+        var e = body.RootElement.GetProperty("events").EnumerateArray().Single();
+        e.GetProperty("playerId").GetInt32().ShouldBe(5);
+        e.GetProperty("player").GetString().ShouldBe("محمد الشناوي");
+    }
+
+    [Fact]
+    public void Typing_a_name_after_picking_drops_the_link()
+    {
+        var cut = Loaded();
+        cut.Find("button.mn-add").Click();
+        var row = cut.Find("li.mn-event");
+        row.QuerySelector("input.mn-minute")!.Change("12");
+        row.QuerySelector("select.mn-roster-player")!.Change("5");
+
+        cut.Find("li.mn-event input.mn-player").Change("Someone else");
+        cut.Find("button.mn-save").Click();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/tournament/tournaments/8/matches/11/events")));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.LastBody!);
+        var e = body.RootElement.GetProperty("events").EnumerateArray().Single();
+        e.GetProperty("player").GetString().ShouldBe("Someone else");
+        (e.TryGetProperty("playerId", out var id) ? id.ValueKind : System.Text.Json.JsonValueKind.Null).ShouldBe(System.Text.Json.JsonValueKind.Null);
+    }
+
+    [Fact]
     public void Removing_the_last_row_and_saving_sends_an_empty_list()
     {
         Api.EventsListed = true;

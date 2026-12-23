@@ -19,7 +19,9 @@ public static class MatchEventKinds
 
 /// <summary>
 /// A goal or a card in one match. <see cref="TeamId"/> is the team of the player (so an own goal is the player's team, and
-/// counts for the other side). Players are names as written (the module keeps no squads).
+/// counts for the other side). <see cref="Player"/> is always the name as shown; <see cref="PlayerId"/> optionally links it to
+/// a player of the team's roster (then the name is the roster name), and <see cref="AssistPlayerId"/> does the same for the assist.
+/// A link is never needed: a name typed by hand stays valid, and a player later deleted from the roster leaves the name behind.
 /// </summary>
 public sealed class MatchEvent : ITenantOwned
 {
@@ -29,8 +31,10 @@ public sealed class MatchEvent : ITenantOwned
 
     private MatchEvent() { } // EF Core
 
-    public MatchEvent(string kind, int teamId, int minute, string player, string? assist)
+    public MatchEvent(string kind, int teamId, int minute, string player, string? assist, int? playerId = null, int? assistPlayerId = null)
     {
+        PlayerId = playerId;
+        AssistPlayerId = assistPlayerId;
         Kind = kind;
         TeamId = teamId;
         Minute = minute;
@@ -47,6 +51,10 @@ public sealed class MatchEvent : ITenantOwned
     public int Minute { get; private set; }
     public string Player { get; private set; } = "";
     public string? Assist { get; private set; }
+    /// <summary>The roster player this event is about, when linked.</summary>
+    public int? PlayerId { get; private set; }
+    /// <summary>The roster player who set up the goal, when linked.</summary>
+    public int? AssistPlayerId { get; private set; }
 
     internal void Place(int tournamentId) => TournamentId = tournamentId;
 }

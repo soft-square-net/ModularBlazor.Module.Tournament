@@ -1747,6 +1747,13 @@
           "red": {
             "type": "integer",
             "format": "int32"
+          },
+          "playerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2002,6 +2009,20 @@
               "null",
               "string"
             ]
+          },
+          "playerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "assistPlayerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2926,6 +2947,13 @@
           },
           "assists": {
             "type": "integer",
+            "format": "int32"
+          },
+          "playerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           }
         }

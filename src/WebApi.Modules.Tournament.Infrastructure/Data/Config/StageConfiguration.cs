@@ -49,6 +49,7 @@ public sealed class MatchEventConfiguration : IEntityTypeConfiguration<MatchEven
         e.Property(x => x.Player).HasMaxLength(MatchEvent.MaxPlayerLength);
         e.Property(x => x.Assist).HasMaxLength(MatchEvent.MaxPlayerLength);
         e.HasIndex(x => x.MatchId);
+        e.HasIndex(x => x.PlayerId);
         e.HasIndex(x => x.TournamentId);
     }
 }
