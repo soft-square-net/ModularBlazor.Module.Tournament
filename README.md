@@ -213,7 +213,15 @@ not return; football allows five a team (the sport profile: football, handball a
 minute 0, a substitute from the minute he came on, until he went off, was sent off (a red card linked to him) or the match ended. The end
 is the sport's regular length (football 90, handball 60, basketball 40), plus 30 when the result is marked extra time, pushed out by a
 later event or substitution minute (added time). A corrected substitution or card therefore changes the answer at once. A player deleted
-from the roster later disappears from the line-up shown; the rest stays. Line-ups are not on the public page yet.
+from the roster later disappears from the line-up shown; the rest stays.
+
+**On the public match page** (`GET /public/tournaments/{id}/matches/{number}`): once a team's line-up is announced, the page's `html`
+gains a "Line-ups" section for that team (starting line-up, bench, substitutions by minute, the captain marked, and once the match has a
+result the minutes each player played), and the response carries the same as data in `lineups: { home, away }` (names in the page's
+language, the Arabic name when there is no English one; shirt numbers and minutes; nothing else about a player). A team that has not
+announced a line-up is `null` there and has no section; with none at all, `lineups` is `null`. A change of line-up moves the page's
+`stamp`, and the module publishes `tournament.lineup-changed.v1` (`{ tournamentId, matchId, number, teamId, starters, substitutions }`,
+`starters` 0 when the line-up was cleared) so caches and subscribers can refresh.
 
 ### Goals and cards
 

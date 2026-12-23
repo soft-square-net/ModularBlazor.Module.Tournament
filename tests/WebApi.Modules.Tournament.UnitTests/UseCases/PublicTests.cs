@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 using soft.square.net.WebApi.Modules.Tournament.UseCases;
@@ -237,7 +238,7 @@ public class PublicTests
         team.Html.ShouldNotContain("id=\"match-"); // a team list can sit on a page that has the match already
     }
 
-    private GetPublicMatchHandler MatchPage => new(_tournaments, _stages, _teams, _reports);
+    private GetPublicMatchHandler MatchPage => new(_tournaments, _stages, _teams, _players, _reports);
 
     [Fact]
     public async Task A_match_page_names_both_teams_gives_the_score_and_lists_goals_and_cards_by_minute()
@@ -567,5 +568,73 @@ public class PublicTests
         (await ReportMatch.Handle(new GetPublicReportMatchQuery("", "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
         (await ReportMatch.Handle(new GetPublicReportMatchQuery(new string('a', 65), "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
         (await ReportMatch.Handle(new GetPublicReportMatchQuery("abc", "x\"><"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    private static Player Named(int id, int teamId, string ar, string? en)
+    {
+        var player = Player.Create("user-1", teamId, ar, en, id, "midfielder", DateTimeOffset.UnixEpoch);
+        typeof(Player).GetProperty(nameof(Player.Id))!.SetValue(player, id);
+        return player;
+    }
+
+    private void PlayedWithLineup(List<Stage> stages)
+    {
+        var m = stages[0].Matches.First();
+        var home = m.HomeTeamId!.Value;
+        m.RecordResult(1, 0, null, null, TestClock.Start);
+        m.ReplaceLineup(home, [.. Enumerable.Range(1, 11).Select(i => new LineupEntry(home, i, LineupRoles.Starter, i, i == 1, i - 1)), new LineupEntry(home, 12, LineupRoles.Bench, 12, false, 11)],
+            [new Substitution(home, 60, 2, 12, 0)]);
+        _players.ListAsync(Arg.Any<ISpecification<Player>>(), Arg.Any<CancellationToken>())
+            .Returns(Enumerable.Range(1, 12).Select(i => Named(i, home, $"لاعب {i}", i == 1 ? "Ali" : null)).ToList());
+    }
+
+    [Fact]
+    public async Task A_match_page_shows_the_announced_lineup_with_the_bench_substitutions_and_minutes_in_the_page_language()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: PlayedWithLineup);
+
+        var page = (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "en"), Ct)).Value;
+
+        page.Lineups!.Away.ShouldBeNull(); // only the home team announced
+        var home = page.Lineups.Home!;
+        home.Starters.Count.ShouldBe(11);
+        home.Starters[0].ShouldBe(new PublicLineupPlayer("Ali", 1, true, 90)); // English name, captain, a full match
+        home.Starters[1].Minutes.ShouldBe(60); // went off at 60
+        home.Bench.Single().ShouldBe(new PublicLineupPlayer("لاعب 12", 12, false, 30)); // no English name: the Arabic one
+        home.Substitutions.Single().ShouldBe(new PublicSubstitution(60, "لاعب 2", "لاعب 12"));
+        page.Html.ShouldContain("Starting line-up");
+        page.Html.ShouldContain("<span class=\"lineup-captain\"");
+        page.Html.ShouldContain("30 min played");
+        page.Html.ShouldContain("<bdi>60'</bdi> <span class=\"sub-off\">off <bdi>لاعب 2</bdi></span>");
+    }
+
+    [Fact]
+    public async Task The_arabic_match_page_has_arabic_headings_and_a_match_without_lineups_has_none()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: PlayedWithLineup);
+        var arabic = (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "ar", ArabicDigits: true), Ct)).Value;
+
+        arabic.Html.ShouldContain("التشكيلة الأساسية");
+        arabic.Html.ShouldContain("الاحتياط");
+        arabic.Html.ShouldContain("التبديلات");
+        arabic.Html.ShouldContain("لعب ٣٠ دقيقة");
+        arabic.Lineups!.Home!.Starters[0].Name.ShouldBe("لاعب 1");
+
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+        var none = (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "en"), Ct)).Value;
+        none.Lineups.ShouldBeNull();
+        none.Html.ShouldNotContain("tournament-lineup");
+    }
+
+    [Fact]
+    public async Task A_changed_lineup_moves_the_page_stamp()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages => stages[0].Matches.First().RecordResult(1, 0, null, null, TestClock.Start));
+        var before = (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "en"), Ct)).Value.Stamp;
+
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: PlayedWithLineup);
+        var after = (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "en"), Ct)).Value.Stamp;
+
+        after.ShouldBeGreaterThan(before);
     }
 }

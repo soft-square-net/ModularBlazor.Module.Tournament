@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Tournament.Core;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
@@ -54,6 +55,9 @@ internal static class LineupViews
     }
 }
 
+/// <summary>The data of <see cref="TournamentEvents.LineupChanged"/>: a team's line-up in one match changed (<c>Starters</c> 0: it was cleared).</summary>
+public sealed record LineupChangedEvent(int TournamentId, int MatchId, int Number, int TeamId, int Starters, int Substitutions);
+
 /// <summary>The line-ups of a match.</summary>
 public sealed record GetMatchLineupQuery(int TournamentId, int MatchId) : IQuery<Result<MatchLineupDto>>;
 
@@ -77,7 +81,7 @@ public sealed class GetMatchLineupHandler(IReadRepository<Competition> tournamen
 public sealed record SetTeamLineupCommand(int TournamentId, int MatchId, int TeamId, int Version, IReadOnlyList<LineupLineDto> Starters,
     IReadOnlyList<LineupLineDto> Bench, IReadOnlyList<SubstitutionLineDto> Substitutions) : ICommand<Result<MatchLineupDto>>;
 
-public sealed class SetTeamLineupHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Player> players)
+public sealed class SetTeamLineupHandler(IReadRepository<Competition> tournaments, IRepository<Stage> stages, IReadRepository<Player> players, IIntegrationEvents events)
     : ICommandHandler<SetTeamLineupCommand, Result<MatchLineupDto>>
 {
     public async ValueTask<Result<MatchLineupDto>> Handle(SetTeamLineupCommand c, CancellationToken ct)
@@ -109,6 +113,9 @@ public sealed class SetTeamLineupHandler(IReadRepository<Competition> tournament
             return Result<MatchLineupDto>.Invalid(new ValidationError("lineup", error));
 
         match.ReplaceLineup(c.TeamId, entries, subs);
+        events.Publish(TournamentEvents.LineupChanged,
+            new LineupChangedEvent(c.TournamentId, match.Id, match.Number, c.TeamId, entries.Count(e => e.Role == LineupRoles.Starter), subs.Count),
+            TournamentEvents.TournamentSubject(c.TournamentId));
         await stages.UpdateAsync(stage, ct);
         return await LineupViews.Build(players, match, sport, ct);
     }

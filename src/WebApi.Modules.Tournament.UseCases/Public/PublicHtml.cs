@@ -29,6 +29,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["leg"] = "المباراة {0}", ["report"] = "تقرير المباراة", ["matches"] = "مباريات الفريق", ["squad"] = "قائمة اللاعبين", ["pos-goalkeeper"] = "حارس مرمى", ["pos-defender"] = "مدافع", ["pos-midfielder"] = "لاعب وسط", ["pos-forward"] = "مهاجم", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
         ["scorers"] = "الهدافون", ["player"] = "اللاعب", ["goals"] = "الأهداف", ["assists"] = "الحاسمة",
         ["events"] = "أحداث المباراة", ["ev-goal"] = "هدف", ["ev-penalty"] = "ركلة جزاء", ["ev-own-goal"] = "هدف في مرماه", ["ev-yellow"] = "بطاقة صفراء", ["ev-red"] = "بطاقة حمراء", ["assist"] = "صناعة",
+        ["lineups"] = "التشكيلات", ["starters"] = "التشكيلة الأساسية", ["bench"] = "الاحتياط", ["subs"] = "التبديلات", ["captain"] = "قائد الفريق", ["suboff"] = "خرج", ["subon"] = "دخل", ["played"] = "لعب {0} دقيقة",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -40,6 +41,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["leg"] = "Leg {0}", ["report"] = "Match report", ["matches"] = "Team matches", ["squad"] = "Squad", ["pos-goalkeeper"] = "Goalkeeper", ["pos-defender"] = "Defender", ["pos-midfielder"] = "Midfielder", ["pos-forward"] = "Forward", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
         ["scorers"] = "Top scorers", ["player"] = "Player", ["goals"] = "Goals", ["assists"] = "Assists",
         ["events"] = "Match events", ["ev-goal"] = "Goal", ["ev-penalty"] = "Penalty", ["ev-own-goal"] = "Own goal", ["ev-yellow"] = "Yellow card", ["ev-red"] = "Red card", ["assist"] = "assist",
+        ["lineups"] = "Line-ups", ["starters"] = "Starting line-up", ["bench"] = "Bench", ["subs"] = "Substitutions", ["captain"] = "Captain", ["suboff"] = "off", ["subon"] = "on", ["played"] = "{0} min played",
     };
 
     public string T(string key, params object[] args) => string.Format(CultureInfo.InvariantCulture, (_arabic ? Ar : En)[key], args.Select(a => (object)Num(a)).ToArray());
@@ -175,7 +177,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
     /// One match's own page: where it sits (group, round or knockout round), the match line (score, extra time, penalties, report link),
     /// then its goals and cards by minute. The match is the only one, so it carries no id.
     /// </summary>
-    public string MatchPage(StageDto stage, MatchDto m)
+    public string MatchPage(StageDto stage, MatchDto m, PublicMatchLineups? lineups = null)
     {
         var place = m.Group is { Length: > 0 } group ? T("group", group)
             : stage.Kind == "knockout" ? (m.HomeSource?.StartsWith("loser:", StringComparison.Ordinal) == true ? T("third") : RoundName(stage, m.Round))
@@ -193,7 +195,40 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
             }
             sb.Append("</ol>");
         }
+        if (lineups is not null)
+        {
+            sb.Append($"<h3>{E(T("lineups"))}</h3>");
+            foreach (var team in new[] { lineups.Home, lineups.Away }.OfType<PublicTeamLineup>()) LineupSection(sb, team);
+        }
         return sb.Append("</section>").ToString();
+    }
+
+    private void LineupSection(StringBuilder sb, PublicTeamLineup team)
+    {
+        sb.Append($"<section class=\"tournament-lineup\" data-team=\"{team.TeamId}\"><h4><bdi>{E(team.Team)}</bdi></h4>");
+        void Players(string cssClass, string heading, IReadOnlyList<PublicLineupPlayer> list)
+        {
+            if (list.Count == 0) return;
+            sb.Append($"<h5>{E(heading)}</h5><ul class=\"{cssClass}\">");
+            foreach (var p in list)
+            {
+                sb.Append($"<li>{(p.ShirtNumber is int n ? $"<span class=\"lineup-number\">{Num(n)}</span> " : "")}<bdi>{E(p.Name)}</bdi>");
+                if (p.Captain) sb.Append($" <span class=\"lineup-captain\" title=\"{E(T("captain"))}\">(C)</span>");
+                if (p.Minutes is int minutes) sb.Append($" <span class=\"lineup-minutes\">{E(T("played", minutes))}</span>");
+                sb.Append("</li>");
+            }
+            sb.Append("</ul>");
+        }
+        Players("lineup-starters", T("starters"), team.Starters);
+        Players("lineup-bench", T("bench"), team.Bench);
+        if (team.Substitutions.Count > 0)
+        {
+            sb.Append($"<h5>{E(T("subs"))}</h5><ol class=\"lineup-substitutions\">");
+            foreach (var s in team.Substitutions)
+                sb.Append($"<li><bdi>{Num(s.Minute)}'</bdi> <span class=\"sub-off\">{E(T("suboff"))} <bdi>{E(s.Off)}</bdi></span> <span class=\"sub-on\">{E(T("subon"))} <bdi>{E(s.On)}</bdi></span></li>");
+            sb.Append("</ol>");
+        }
+        sb.Append("</section>");
     }
 
     /// <param name="anchor">Gives the item the id <c>match-{Number}</c>, so a link can point at the match (<c>/tournaments/{id}#match-7</c>). Only the tournament page asks: a widget or a team list can sit on a page that already has the match.</param>
