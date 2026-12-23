@@ -121,7 +121,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
                 foreach (var round in group.GroupBy(m => m.Round).OrderBy(r => r.Key))
                 {
                     sb.Append($"<h5>{E(T("round", round.Key))}</h5><ol class=\"tournament-round\">");
-                    foreach (var m in round.OrderBy(m => m.Number)) sb.Append(MatchItem(stage, m));
+                    foreach (var m in round.OrderBy(m => m.Number)) sb.Append(MatchItem(stage, m, anchor: true));
                     sb.Append("</ol>");
                 }
             }
@@ -135,7 +135,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         foreach (var round in stage.Matches.GroupBy(m => m.Round).OrderBy(r => r.Key))
         {
             sb.Append($"<div class=\"tournament-round-column\" data-round=\"{round.Key}\"><h3>{E(RoundName(stage, round.Key))}</h3><ol class=\"tournament-round\">");
-            foreach (var m in round.OrderBy(m => m.Number)) sb.Append(MatchItem(stage, m));
+            foreach (var m in round.OrderBy(m => m.Number)) sb.Append(MatchItem(stage, m, anchor: true));
             sb.Append("</ol></div>");
         }
         return sb.Append("</div></section>").ToString();
@@ -162,9 +162,10 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         return sb.Append("</ol></section>").ToString();
     }
 
-    private string MatchItem(StageDto stage, MatchDto m)
+    /// <param name="anchor">Gives the item the id <c>match-{Number}</c>, so a link can point at the match (<c>/tournaments/{id}#match-7</c>). Only the tournament page asks: a widget or a team list can sit on a page that already has the match.</param>
+    private string MatchItem(StageDto stage, MatchDto m, bool anchor = false)
     {
-        var sb = new StringBuilder($"<li class=\"tournament-match\" data-match=\"{m.Number}\">");
+        var sb = new StringBuilder($"<li class=\"tournament-match\"{(anchor ? $" id=\"match-{m.Number}\"" : "")} data-match=\"{m.Number}\">");
         if (m.HomeSource?.StartsWith("loser:", StringComparison.Ordinal) == true) sb.Append($"<span class=\"match-third\">{E(T("third"))}</span> ");
         sb.Append($"<span class=\"match-home\">{Side(m.HomeTeamId, m.HomeSource)}</span> ");
         if (m.IsBye) return sb.Append($"<span class=\"match-bye\">{E(T("bye"))}</span></li>").ToString();

@@ -216,7 +216,7 @@ its fixtures and every result.
 
 The HTML follows the Widgets convention: every value HTML-encoded, no script, no `style`, no event handlers, no links; names
 inside `<bdi>` so Arabic and English names keep their direction in either page; semantic `<table>` with `scope`;
-classes `tournament-*` for Module.Site to style. The bracket is rounds as columns (a flex row), not SVG: Site drops `<svg>` from fragments, and columns mirror by themselves in right-to-left.
+On the tournament page each match of `fixtures` and `bracket` is `<li id="match-{number}">`, so `/tournaments/{id}#match-7` points at it (Social's drafts use this); the team pages and widgets carry no id, because they can sit on a page that has the match already. classes `tournament-*` for Module.Site to style. The bracket is rounds as columns (a flex row), not SVG: Site drops `<svg>` from fragments, and columns mirror by themselves in right-to-left.
 
 ### On the public site (T5)
 
