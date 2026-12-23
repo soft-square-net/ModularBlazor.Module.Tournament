@@ -123,6 +123,8 @@ second. Entering results needs `tournament.score`; each match has its own `versi
 | `DELETE /tournaments/{id}/matches/{matchId}/result?version=` | `tournament.score` | takes it back (and drops the match's report link); returns the updated fixtures |
 | `PUT /tournaments/{id}/matches/{matchId}/report` `{ version, publicId }` | `tournament.score` | links the Content post with that public id as the match's report, or unlinks it (`publicId` null or empty); a match needs a result first (409); an id is letters, digits, `-` and `_`, 64 at most (400); returns the updated fixtures |
 | `PUT /tournaments/{id}/matches/{matchId}/events` `{ version, events: [{ kind, teamId, minute, player, assist, playerId?, assistPlayerId? }] }` | `tournament.score` | replaces the goals and cards of a finished match (see below); returns the updated fixtures |
+| `GET /tournaments/{id}/matches/{matchId}/lineup` | `tournament.read` | both teams' line-ups: starters, bench (with shirt numbers, captain), substitutions, and, once the match has a result, the minutes each player played |
+| `PUT /tournaments/{id}/matches/{matchId}/lineup/{teamId}` `{ version, starters: [{ playerId, captain }], bench: [...], substitutions: [{ minute, playerOffId, playerOnId }] }` | `tournament.score` | replaces one team's line-up (empty: clears it), before or after the result; 400 when a rule below is broken, 409 for a stale `version` |
 | `GET /tournaments/{id}/scorers` | `tournament.read` | top scorers and the discipline table: `{ scorers: [{ rank, player, teamId, goals, penalties, assists, playerId? }], discipline: [{ player, teamId, yellow, red }], teams }` |
 | `GET /tournaments/{id}/standings` | `tournament.read` | one table for a league, one per group; knockout stages have none |
 
@@ -198,6 +200,20 @@ is the API). The match is linked to the post by its public id only, never to a l
 
 Not built, by choice: translating a report from the Tournament pages, or an automatic translation through the AI module (which today
 translates media descriptions only). Either would be a new task in Content or Ai, not here.
+
+### Line-ups and minutes played
+
+A team's line-up in a match is chosen from its squad for the tournament (its whole roster when no squad was set): a sport's side size
+starts (football 11) and the bench holds at most 12; at most one captain, who starts; the shirt number is copied from the squad (else the
+roster) when the line-up is saved, so a later squad change does not rewrite a match already announced. A substitution (minute 1 to 150)
+takes a player who is on the field off and a bench player who has not played on; nobody comes on twice, and a player who went off does
+not return; football allows five a team (the sport profile: football, handball and basketball have line-ups; the other sports have none).
+
+**Minutes played are never stored.** They are worked out each time the line-up is read, once the match has a result: a starter plays from
+minute 0, a substitute from the minute he came on, until he went off, was sent off (a red card linked to him) or the match ended. The end
+is the sport's regular length (football 90, handball 60, basketball 40), plus 30 when the result is marked extra time, pushed out by a
+later event or substitution minute (added time). A corrected substitution or card therefore changes the answer at once. A player deleted
+from the roster later disappears from the line-up shown; the rest stays. Line-ups are not on the public page yet.
 
 ### Goals and cards
 

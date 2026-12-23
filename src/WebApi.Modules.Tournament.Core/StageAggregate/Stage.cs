@@ -118,6 +118,23 @@ public sealed class Match : ITenantOwned
         Version++;
     }
 
+    private readonly List<LineupEntry> _lineup = [];
+    private readonly List<Substitution> _substitutions = [];
+
+    /// <summary>The players of both teams' line-ups (starters then bench, in the organiser's order); empty until a line-up is announced.</summary>
+    public IReadOnlyList<LineupEntry> Lineup => _lineup;
+    public IReadOnlyList<Substitution> Substitutions => _substitutions;
+
+    /// <summary>Replaces one team's line-up and substitutions (both empty: clears them). The rules are checked by <see cref="LineupRules"/> before this.</summary>
+    public void ReplaceLineup(int teamId, IEnumerable<LineupEntry> entries, IEnumerable<Substitution> substitutions)
+    {
+        _lineup.RemoveAll(e => e.TeamId == teamId);
+        _substitutions.RemoveAll(s => s.TeamId == teamId);
+        foreach (var entry in entries) { entry.Place(TournamentId); _lineup.Add(entry); }
+        foreach (var sub in substitutions) { sub.Place(TournamentId); _substitutions.Add(sub); }
+        Version++;
+    }
+
     /// <summary>Records (or corrects) the result. The rules of the result are checked by <see cref="ResultRules"/> before this.</summary>
     public void RecordResult(int homeScore, int awayScore, int? homePenalties, int? awayPenalties, DateTimeOffset now, bool extraTime = false)
     {
