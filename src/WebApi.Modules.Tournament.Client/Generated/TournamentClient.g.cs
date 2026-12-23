@@ -4899,6 +4899,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<int> Numbers { get; set; } = new System.Collections.Generic.List<int>();
 
+        [System.Text.Json.Serialization.JsonPropertyName("teams")]
+        public System.Collections.Generic.IReadOnlyList<int>? Teams { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

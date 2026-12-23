@@ -80,8 +80,8 @@ public sealed class ListPublicTournamentsHandler(IReadRepository<Competition> to
     }
 }
 
-/// <summary>A published tournament's id and the numbers of its matches that have a page of their own (two teams known, not a bye), in order.</summary>
-public sealed record PublicTournamentMatches(int Id, IReadOnlyList<int> Numbers);
+/// <summary>A published tournament's id, the numbers of its matches that have a page of their own (two teams known, not a bye), in order, and the ids of its teams (each has a team page), in order.</summary>
+public sealed record PublicTournamentMatches(int Id, IReadOnlyList<int> Numbers, IReadOnlyList<int>? Teams = null);
 
 /// <summary>The published tournaments (newest first, as the list) with their matches' numbers: what the site's sitemap needs, a page of tournaments at a time.</summary>
 public sealed record ListPublicMatchesQuery(int Page = 1, int PageSize = 20) : IQuery<Result<ResultPage<PublicTournamentMatches>>>;
@@ -102,7 +102,7 @@ public sealed class ListPublicMatchesHandler(IReadRepository<Competition> tourna
             var saved = await stages.ListAsync(new StagesReadSpec(t.Id), ct);
             var numbers = saved.SelectMany(s => s.Matches).Where(m => !m.IsBye && m.HomeTeamId is not null && m.AwayTeamId is not null)
                 .Select(m => m.Number).Distinct().Order().ToList();
-            result.Add(new PublicTournamentMatches(t.Id, numbers));
+            result.Add(new PublicTournamentMatches(t.Id, numbers, [.. t.Teams.Select(p => p.TeamId).Distinct().Order()]));
         }
         return new ResultPage<PublicTournamentMatches>(result, q.Page, q.PageSize, total);
     }
