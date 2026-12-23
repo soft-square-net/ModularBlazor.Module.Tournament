@@ -28,6 +28,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["vs"] = "ضد", ["bye"] = "يتأهل مباشرة", ["winner"] = "الفائز من المواجهة {0}", ["loser"] = "الخاسر من المواجهة {0}", ["third"] = "المركز الثالث", ["groupplace"] = "المجموعة {0}، المركز {1}", ["pens"] = "ركلات الترجيح", ["aet"] = "بعد الوقت الإضافي", ["live"] = "مباشر",
         ["leg"] = "المباراة {0}", ["report"] = "تقرير المباراة", ["matches"] = "مباريات الفريق", ["place"] = "المركز", ["stage-league"] = "الدوري", ["stage-groups"] = "دور المجموعات", ["stage-knockout"] = "خروج المغلوب",
         ["scorers"] = "الهدافون", ["player"] = "اللاعب", ["goals"] = "الأهداف", ["assists"] = "الحاسمة",
+        ["events"] = "أحداث المباراة", ["ev-goal"] = "هدف", ["ev-penalty"] = "ركلة جزاء", ["ev-own-goal"] = "هدف في مرماه", ["ev-yellow"] = "بطاقة صفراء", ["ev-red"] = "بطاقة حمراء", ["assist"] = "صناعة",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -38,6 +39,7 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
         ["vs"] = "vs", ["bye"] = "Bye: goes through", ["winner"] = "Winner of tie {0}", ["loser"] = "Loser of tie {0}", ["third"] = "Third place", ["groupplace"] = "Group {0}, place {1}", ["pens"] = "pens", ["aet"] = "a.e.t.", ["live"] = "Live",
         ["leg"] = "Leg {0}", ["report"] = "Match report", ["matches"] = "Team matches", ["place"] = "Place", ["stage-league"] = "League", ["stage-groups"] = "Group stage", ["stage-knockout"] = "Knockout",
         ["scorers"] = "Top scorers", ["player"] = "Player", ["goals"] = "Goals", ["assists"] = "Assists",
+        ["events"] = "Match events", ["ev-goal"] = "Goal", ["ev-penalty"] = "Penalty", ["ev-own-goal"] = "Own goal", ["ev-yellow"] = "Yellow card", ["ev-red"] = "Red card", ["assist"] = "assist",
     };
 
     public string T(string key, params object[] args) => string.Format(CultureInfo.InvariantCulture, (_arabic ? Ar : En)[key], args.Select(a => (object)Num(a)).ToArray());
@@ -160,6 +162,31 @@ public sealed class PublicHtml(string language, bool arabicDigits, FixturePlanDt
             foreach (var m in stage.Matches.Where(m => m.HomeTeamId == teamId || m.AwayTeamId == teamId).OrderBy(m => m.Number))
                 sb.Append(MatchItem(stage, m));
         return sb.Append("</ol></section>").ToString();
+    }
+
+    /// <summary>
+    /// One match's own page: where it sits (group, round or knockout round), the match line (score, extra time, penalties, report link),
+    /// then its goals and cards by minute. The match is the only one, so it carries no id.
+    /// </summary>
+    public string MatchPage(StageDto stage, MatchDto m)
+    {
+        var place = m.Group is { Length: > 0 } group ? T("group", group)
+            : stage.Kind == "knockout" ? (m.HomeSource?.StartsWith("loser:", StringComparison.Ordinal) == true ? T("third") : RoundName(stage, m.Round))
+            : T("round", m.Round);
+        var sb = new StringBuilder($"<section class=\"tournament-match-page\" data-match=\"{m.Number}\"><p class=\"tournament-match-place\">{E(place)}</p><ol class=\"tournament-round\">");
+        sb.Append(MatchItem(stage, m)).Append("</ol>");
+        if (m.Events is { Count: > 0 } events)
+        {
+            sb.Append($"<h3>{E(T("events"))}</h3><ol class=\"tournament-events\">");
+            foreach (var e in events.OrderBy(e => e.Minute))
+            {
+                sb.Append($"<li class=\"match-event match-event-{E(e.Kind)}\"><bdi>{Num(e.Minute)}'</bdi> <span class=\"event-kind\">{E(T("ev-" + e.Kind))}</span> <bdi>{E(e.Player)}</bdi>");
+                if (e.Assist is { Length: > 0 } assist) sb.Append($" <span class=\"event-assist\">({E(T("assist"))}: <bdi>{E(assist)}</bdi>)</span>");
+                sb.Append($" <span class=\"event-team\"><bdi>{E(TeamName(e.TeamId))}</bdi></span></li>");
+            }
+            sb.Append("</ol>");
+        }
+        return sb.Append("</section>").ToString();
     }
 
     /// <param name="anchor">Gives the item the id <c>match-{Number}</c>, so a link can point at the match (<c>/tournaments/{id}#match-7</c>). Only the tournament page asks: a widget or a team list can sit on a page that already has the match.</param>

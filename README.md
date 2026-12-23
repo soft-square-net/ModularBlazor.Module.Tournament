@@ -212,6 +212,7 @@ its fixtures and every result.
 | `GET /public/tournaments?lang=&page=&pageSize=` | the published tournaments, newest first: id, name in the language, sport, dates, team count |
 | `GET /public/tournaments/{id}?lang=&digits=` | `{ name, sport, startsOn, endsOn, stamp, sections }` with `sections` = finished HTML by name: `teams`, `standings` (a table per group), `fixtures` (league and group rounds), `bracket` (the knockout rounds); only sections with something to show |
 | `GET /public/tournaments/{id}/teams/{teamId}?lang=&digits=` | one team's place in its table and its matches, as HTML |
+| `GET /public/tournaments/{id}/matches/{number}?lang=&digits=` | one match: `{ tournamentId, tournamentName, number, home, away, homeScore, awayScore, kickoffAt, stamp, html }`, the `html` being the match line (score, extra time, penalties, report link) and its goals and cards by minute; 404 for a draft, an unknown number, a bye or a match whose teams are not known yet |
 | `GET /public/tournaments/{id}/widgets/{standings\|next\|scorers}?lang=&limit=&team=&digits=` | `{ html, stamp }` for Module.Widgets: the top `limit` rows of each table (1 to 20), or the next `limit` matches not yet played, or the top scorers (`scorers`), of one team when `team` is given; 404 when there is nothing to show |
 
 The HTML follows the Widgets convention: every value HTML-encoded, no script, no `style`, no event handlers, no links; names
@@ -237,7 +238,7 @@ Module.Content (the link is a page of the same app). The other way (a report sho
 
 A match may be scheduled: `PUT /api/tournament/tournaments/{id}/matches/{matchId}/kickoff` with `{ "version": n, "kickoffAt": "2027-03-05T18:30:00Z" }`
 (null unschedules; needs `tournament.score`; a bye cannot be scheduled; the time is kept in UTC, and the Results page labels its field "UTC").
-The public tournament page then carries `matches`: the scheduled matches whose two teams are known, each with both team names in
+The public tournament page then carries `matches`: the scheduled matches whose two teams are known (each with its `number`, the one of `/matches/{number}`), each with both team names in
 the page's language, the kickoff and, once finished, the score. Module.Site writes one schema.org `SportsEvent` per such match into
 the tournament page's JSON-LD. Changing a kickoff changes the page's `stamp`.
 

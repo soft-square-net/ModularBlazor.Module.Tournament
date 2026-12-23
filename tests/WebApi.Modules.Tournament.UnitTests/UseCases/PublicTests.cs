@@ -224,6 +224,57 @@ public class PublicTests
         team.Html.ShouldNotContain("id=\"match-"); // a team list can sit on a page that has the match already
     }
 
+    private GetPublicMatchHandler MatchPage => new(_tournaments, _stages, _teams, _reports);
+
+    [Fact]
+    public async Task A_match_page_names_both_teams_gives_the_score_and_lists_goals_and_cards_by_minute()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League), play: stages =>
+        {
+            var m = stages[0].Matches.First();
+            m.RecordResult(2, 1, null, null, TestClock.Start);
+            m.SetEvents([new("goal", m.AwayTeamId!.Value, 80, "Omar", null), new("goal", m.HomeTeamId!.Value, 10, "Ali", "Sami"), new("yellow", m.HomeTeamId!.Value, 55, "Ali", null)]);
+        });
+
+        var page = (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "en"), Ct)).Value;
+
+        page.Number.ShouldBe(1);
+        (page.HomeScore, page.AwayScore).ShouldBe((2, 1));
+        page.Home.ShouldStartWith("Team ");
+        page.Html.ShouldContain("data-match=\"1\"");
+        page.Html.ShouldContain("Yellow card");
+        page.Html.ShouldContain("(assist: <bdi>Sami</bdi>)");
+        page.Html.IndexOf("<bdi>10'</bdi>", StringComparison.Ordinal).ShouldBeLessThan(page.Html.IndexOf("<bdi>80'</bdi>", StringComparison.Ordinal)); // by minute, not as entered
+        page.Html.ShouldNotContain("id=\"match-");
+    }
+
+    [Fact]
+    public async Task A_match_page_without_events_has_no_events_list_and_one_in_arabic_has_arabic_texts()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        var page = (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "ar"), Ct)).Value;
+
+        page.HomeScore.ShouldBeNull();
+        page.Html.ShouldNotContain("tournament-events");
+        page.Html.ShouldContain("الجولة");
+    }
+
+    [Fact]
+    public async Task A_match_page_is_not_found_for_a_draft_an_unknown_number_or_a_bye()
+    {
+        Setup(published: false, new FixtureOptions(FixtureFormats.League));
+        (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+        (await MatchPage.Handle(new GetPublicMatchQuery(1, 999, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+
+        var byeNumber = 0;
+        Setup(published: true, new FixtureOptions(FixtureFormats.Knockout), teams: 3, play: stages => byeNumber = stages.SelectMany(st => st.Matches).First(m => m.IsBye).Number); // 3 teams: one bye in round 1
+        (await MatchPage.Handle(new GetPublicMatchQuery(1, byeNumber, "en"), Ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await MatchPage.Handle(new GetPublicMatchQuery(1, 1, "bad lang!"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
     [Fact]
     public async Task A_team_page_has_the_teams_place_and_only_its_matches()
     {

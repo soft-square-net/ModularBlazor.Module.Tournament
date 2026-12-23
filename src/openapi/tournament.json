@@ -1350,6 +1350,63 @@
         }
       }
     },
+    "/api/tournament/public/tournaments/{id}/matches/{number}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "One match's page in a published tournament: teams, score, kickoff and its goals and cards as HTML.",
+        "operationId": "Tournament_PublicMatch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "digits",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMatchPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tournament/public/tournaments/{id}/teams/{teamId}": {
       "get": {
         "tags": [
@@ -2020,6 +2077,73 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "PublicMatchPage": {
+        "required": [
+          "tournamentId",
+          "tournamentName",
+          "number",
+          "home",
+          "away",
+          "homeScore",
+          "awayScore",
+          "kickoffAt",
+          "stamp",
+          "html"
+        ],
+        "type": "object",
+        "properties": {
+          "tournamentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tournamentName": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "home": {
+            "type": "string"
+          },
+          "away": {
+            "type": "string"
+          },
+          "homeScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "awayScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "kickoffAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "stamp": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "html": {
+            "type": "string"
           }
         }
       },
