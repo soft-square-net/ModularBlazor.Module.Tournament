@@ -1,9 +1,11 @@
 using Ardalis.Specification;
+using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Tournament.Core;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.Fixtures;
 using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
+using soft.square.net.WebApi.Modules.Tournament.UseCases;
 using soft.square.net.WebApi.Modules.Tournament.UseCases.Lineups;
 
 namespace soft.square.net.WebApi.Modules.Tournament.UnitTests.UseCases;
@@ -15,6 +17,7 @@ public class LineupTests
     private readonly IRepository<Stage> _stages = Substitute.For<IRepository<Stage>>();
     private readonly IReadRepository<Stage> _stageReader = Substitute.For<IReadRepository<Stage>>();
     private readonly IReadRepository<Player> _players = Substitute.For<IReadRepository<Player>>();
+    private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
     private readonly TestClock _clock = new();
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -42,7 +45,7 @@ public class LineupTests
         return (tournament, match, team);
     }
 
-    private SetTeamLineupHandler Save => new(_tournaments, _stages, _players);
+    private SetTeamLineupHandler Save => new(_tournaments, _stages, _players, _events);
 
     private static List<LineupLineDto> Starters(int captain = 1) => [.. Enumerable.Range(1, 11).Select(i => new LineupLineDto(i, i == captain))];
     private static List<LineupLineDto> Bench() => [.. Enumerable.Range(12, 7).Select(i => new LineupLineDto(i))];
@@ -67,6 +70,7 @@ public class LineupTests
         result.Value.Away!.Starters.ShouldBeEmpty(); // the other team has no line-up yet
         result.Value.Version.ShouldBe(before + 1);
         await _stages.Received(1).UpdateAsync(Arg.Any<Stage>(), Ct);
+        _events.Received(1).Publish(TournamentEvents.LineupChanged, Arg.Is<LineupChangedEvent>(e => e.TeamId == team && e.Starters == 11 && e.Substitutions == 0), TournamentEvents.TournamentSubject(1));
     }
 
     [Fact]
@@ -81,6 +85,7 @@ public class LineupTests
         cleared.IsSuccess.ShouldBeTrue();
         cleared.Value.Home!.Starters.ShouldBeEmpty();
         match.Lineup.ShouldBeEmpty();
+        _events.Received(3).Publish(TournamentEvents.LineupChanged, Arg.Any<LineupChangedEvent>(), Arg.Any<string>()); // clearing is announced too
     }
 
     [Fact]
@@ -100,6 +105,7 @@ public class LineupTests
         foreach (var (what, result) in attempts)
             (await result).Status.ShouldBe(ResultStatus.Invalid, what);
         match.Lineup.ShouldBeEmpty();
+        _events.DidNotReceiveWithAnyArgs().Publish(default!, default!, default!); // a refused line-up is not announced
     }
 
     [Fact]

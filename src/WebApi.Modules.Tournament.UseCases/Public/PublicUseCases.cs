@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Tournament.Core;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
@@ -32,7 +33,19 @@ public sealed record PublicReportMatch(int TournamentId, string TournamentName, 
 /// finished HTML of the match (<see cref="Html"/>). <c>Number</c> is the match's number in its tournament.
 /// </summary>
 public sealed record PublicMatchPage(int TournamentId, string TournamentName, int Number, string Home, string Away, int? HomeScore, int? AwayScore,
-    DateTimeOffset? KickoffAt, int Stamp, string Html);
+    DateTimeOffset? KickoffAt, int Stamp, string Html, PublicMatchLineups? Lineups = null);
+
+/// <summary>A player of a line-up, named in the page's language. <c>Minutes</c> is how long the player was on the field, once the match has a result and only for a player who took the field. Names only.</summary>
+public sealed record PublicLineupPlayer(string Name, int? ShirtNumber, bool Captain, int? Minutes);
+
+/// <summary>A substitution: the player who went off and the one who came on, at a minute.</summary>
+public sealed record PublicSubstitution(int Minute, string Off, string On);
+
+/// <summary>One team's announced line-up: starters, bench and substitutions. A team with no line-up is null in <see cref="PublicMatchLineups"/>.</summary>
+public sealed record PublicTeamLineup(int TeamId, string Team, IReadOnlyList<PublicLineupPlayer> Starters, IReadOnlyList<PublicLineupPlayer> Bench, IReadOnlyList<PublicSubstitution> Substitutions);
+
+/// <summary>The line-ups of a match, null for a team whose line-up was not announced.</summary>
+public sealed record PublicMatchLineups(PublicTeamLineup? Home, PublicTeamLineup? Away);
 
 /// <summary>A public team page within a tournament.</summary>
 public sealed record PublicTeamPage(int TournamentId, int TeamId, string Name, int Stamp, string Html, IReadOnlyList<PublicSquadMember>? Squad = null);
@@ -267,7 +280,7 @@ public sealed class GetPublicWidgetHandler(IReadRepository<Competition> tourname
 /// </summary>
 public sealed record GetPublicMatchQuery(int TournamentId, int Number, string? Language, bool ArabicDigits = false) : IQuery<Result<PublicMatchPage>>;
 
-public sealed class GetPublicMatchHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams, IReportSource reportSource)
+public sealed class GetPublicMatchHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams, IReadRepository<Player> players, IReportSource reportSource)
     : IQueryHandler<GetPublicMatchQuery, Result<PublicMatchPage>>
 {
     public async ValueTask<Result<PublicMatchPage>> Handle(GetPublicMatchQuery q, CancellationToken ct)
@@ -286,7 +299,36 @@ public sealed class GetPublicMatchHandler(IReadRepository<Competition> tournamen
             return Result<PublicMatchPage>.NotFound(Checks.NotFound("Match", q.Number));
 
         var html = new PublicHtml(q.Language!, q.ArabicDigits, plan, await PublicSupport.ReportsAsync(reportSource, plan, q.Language, ct));
+        var lineups = await PublicLineups.BuildAsync(stages, players, tournament, match.Id, home, away, html, PublicSupport.IsArabic(q.Language), ct);
         return new PublicMatchPage(tournament.Id, PublicSupport.Name(tournament, q.Language), match.Number, html.TeamName(home), html.TeamName(away),
-            match.HomeScore, match.AwayScore, match.KickoffAt, PublicSupport.Stamp(tournament, saved), html.MatchPage(found.Stage, match));
+            match.HomeScore, match.AwayScore, match.KickoffAt, PublicSupport.Stamp(tournament, saved), html.MatchPage(found.Stage, match, lineups), lineups);
+    }
+}
+
+/// <summary>Builds the public form of a match's line-ups: names in the page's language, shirt numbers as saved, minutes once there is a result.</summary>
+internal static class PublicLineups
+{
+    public static async Task<PublicMatchLineups?> BuildAsync(IReadRepository<Stage> stages, IReadRepository<Player> players, Competition tournament, int matchId,
+        int homeTeamId, int awayTeamId, PublicHtml html, bool arabic, CancellationToken ct)
+    {
+        var found = await stages.ListAsync(new StageOfMatchReadSpec(tournament.Id, matchId), ct);
+        if (ResultSupport.Find(found, matchId) is not var (_, match) || match.Lineup.Count == 0) return null;
+        var ids = match.Lineup.Select(e => e.PlayerId).Distinct().ToList();
+        var roster = (await players.ListAsync(new PlayersByIdsSpec(ids), ct)).ToDictionary(p => p.Id);
+        var sport = SportProfile.Get(tournament.Sport);
+
+        string Name(int id) => roster.TryGetValue(id, out var p) ? arabic || string.IsNullOrEmpty(p.NameEn) ? p.NameAr : p.NameEn : "";
+        PublicTeamLineup? Team(int teamId)
+        {
+            var entries = match.Lineup.Where(e => e.TeamId == teamId && roster.ContainsKey(e.PlayerId)).OrderBy(e => e.Order).ToList();
+            if (entries.Count == 0) return null;
+            var minutes = match.HasResult ? MinutesPlayed.Compute(sport, match, teamId).ToDictionary(m => m.PlayerId, m => m.Minutes) : [];
+            PublicLineupPlayer[] Of(string role) => [.. entries.Where(e => e.Role == role).Select(e => new PublicLineupPlayer(Name(e.PlayerId), e.ShirtNumber, e.Captain, minutes.TryGetValue(e.PlayerId, out var m) ? m : null))];
+            return new PublicTeamLineup(teamId, html.TeamName(teamId), Of(LineupRoles.Starter), Of(LineupRoles.Bench),
+                [.. match.Substitutions.Where(s => s.TeamId == teamId && roster.ContainsKey(s.PlayerOffId) && roster.ContainsKey(s.PlayerOnId))
+                    .OrderBy(s => s.Minute).ThenBy(s => s.Order).Select(s => new PublicSubstitution(s.Minute, Name(s.PlayerOffId), Name(s.PlayerOnId)))]);
+        }
+        var (home, away) = (Team(homeTeamId), Team(awayTeamId));
+        return home is null && away is null ? null : new PublicMatchLineups(home, away);
     }
 }

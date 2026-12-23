@@ -2768,6 +2768,37 @@
           }
         }
       },
+      "PublicLineupPlayer": {
+        "required": [
+          "name",
+          "shirtNumber",
+          "captain",
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "shirtNumber": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "captain": {
+            "type": "boolean"
+          },
+          "minutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "PublicMatchDto": {
         "required": [
           "id",
@@ -2816,6 +2847,35 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          }
+        }
+      },
+      "PublicMatchLineups": {
+        "required": [
+          "home",
+          "away"
+        ],
+        "type": "object",
+        "properties": {
+          "home": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublicTeamLineup"
+              }
+            ]
+          },
+          "away": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublicTeamLineup"
+              }
+            ]
           }
         }
       },
@@ -2878,6 +2938,16 @@
           },
           "html": {
             "type": "string"
+          },
+          "lineups": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublicMatchLineups"
+              }
+            ]
           }
         }
       },
@@ -2954,6 +3024,63 @@
           },
           "position": {
             "type": "string"
+          }
+        }
+      },
+      "PublicSubstitution": {
+        "required": [
+          "minute",
+          "off",
+          "on"
+        ],
+        "type": "object",
+        "properties": {
+          "minute": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "off": {
+            "type": "string"
+          },
+          "on": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicTeamLineup": {
+        "required": [
+          "teamId",
+          "team",
+          "starters",
+          "bench",
+          "substitutions"
+        ],
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "team": {
+            "type": "string"
+          },
+          "starters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicLineupPlayer"
+            }
+          },
+          "bench": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicLineupPlayer"
+            }
+          },
+          "substitutions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSubstitution"
+            }
           }
         }
       },
