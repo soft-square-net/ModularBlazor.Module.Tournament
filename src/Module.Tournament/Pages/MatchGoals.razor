@@ -51,15 +51,35 @@
                 <option value="@kind">@KindName(kind)</option>
               }
             </select>
-            <select class="mn-team" aria-label="@L["Team"]" @bind="row.TeamId">
+            <select class="mn-team" aria-label="@L["Team"]" value="@row.TeamId" @onchange="e => ChangeTeam(row, e.Value?.ToString())">
               <option value="@_match.HomeTeamId">@Name(_match.HomeTeamId)</option>
               <option value="@_match.AwayTeamId">@Name(_match.AwayTeamId)</option>
             </select>
             <input type="number" min="1" max="150" class="mn-minute" aria-label="@L["Minute"]" @bind="row.Minute" />
-            <input type="text" dir="auto" maxlength="80" class="mn-player" aria-label="@L["Player"]" placeholder="@L["Player"]" @bind="row.Player" />
+            @if (RosterOf(row.TeamId) is { Count: > 0 } roster)
+            {
+              <select class="mn-roster-player" dir="auto" aria-label="@L["Player from the roster"]" value="@row.PlayerId" @onchange="e => PickPlayer(row, e.Value?.ToString())">
+                <option value="">@L["Player from the roster"]</option>
+                @foreach (var p in roster)
+                {
+                  <option value="@p.Id">@PlayerLabel(p)</option>
+                }
+              </select>
+            }
+            <input type="text" dir="auto" maxlength="80" class="mn-player" aria-label="@L["Player"]" placeholder="@L["Player"]" value="@row.Player" @onchange="e => TypePlayer(row, e.Value?.ToString())" />
             @if (row.Kind == "goal")
             {
-              <input type="text" dir="auto" maxlength="80" class="mn-assist" aria-label="@L["Assist"]" placeholder="@L["Assist"]" @bind="row.Assist" />
+              @if (RosterOf(row.TeamId) is { Count: > 0 } assisters)
+              {
+                <select class="mn-roster-assist" dir="auto" aria-label="@L["Assist from the roster"]" value="@row.AssistPlayerId" @onchange="e => PickAssist(row, e.Value?.ToString())">
+                  <option value="">@L["Assist from the roster"]</option>
+                  @foreach (var p in assisters)
+                  {
+                    <option value="@p.Id">@PlayerLabel(p)</option>
+                  }
+                </select>
+              }
+              <input type="text" dir="auto" maxlength="80" class="mn-assist" aria-label="@L["Assist"]" placeholder="@L["Assist"]" value="@row.Assist" @onchange="e => TypeAssist(row, e.Value?.ToString())" />
             }
             <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _rows.Remove(row)" disabled="@Busy">@L["Remove"]</button>
           </li>
@@ -90,6 +110,52 @@
     public int? Minute { get; set; }
     public string? Player { get; set; }
     public string? Assist { get; set; }
+    public int? PlayerId { get; set; }
+    public int? AssistPlayerId { get; set; }
+  }
+
+  private readonly Dictionary<int, List<PlayerDto>> _rosters = [];
+  private List<PlayerDto>? RosterOf(int teamId) => _rosters.GetValueOrDefault(teamId);
+
+  private string PlayerLabel(PlayerDto p) => (p.ShirtNumber is int n ? $"{n} · " : "") + Pick(p.NameAr, p.NameEn);
+
+  private static string Pick(string ar, string? en) =>
+      System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" || string.IsNullOrEmpty(en) ? ar : en;
+
+  // A roster pick fills in the name; typing a name by hand drops the link (the text is then what is stored).
+  private void PickPlayer(Row row, string? value)
+  {
+    var p = int.TryParse(value, out var id) ? RosterOf(row.TeamId)?.FirstOrDefault(x => x.Id == id) : null;
+    row.PlayerId = p?.Id;
+    if (p is not null) row.Player = p.NameAr;
+  }
+
+  private void PickAssist(Row row, string? value)
+  {
+    var p = int.TryParse(value, out var id) ? RosterOf(row.TeamId)?.FirstOrDefault(x => x.Id == id) : null;
+    row.AssistPlayerId = p?.Id;
+    if (p is not null) row.Assist = p.NameAr;
+  }
+
+  // Another team has another roster, so the links are dropped (the names typed stay).
+  private static void ChangeTeam(Row row, string? value)
+  {
+    if (int.TryParse(value, out var id) && id != row.TeamId) { row.TeamId = id; row.PlayerId = row.AssistPlayerId = null; }
+  }
+
+  private static void TypePlayer(Row row, string? text) { row.Player = text; row.PlayerId = null; }
+  private static void TypeAssist(Row row, string? text) { row.Assist = text; row.AssistPlayerId = null; }
+
+  /// <summary>The roster of each of the two teams, when it has one; a team without a roster (or one that cannot be read) just has the text box.</summary>
+  private async Task LoadRostersAsync()
+  {
+    if (_match is null) return;
+    foreach (var teamId in new[] { _match.HomeTeamId, _match.AwayTeamId }.OfType<int>().Distinct())
+    {
+      if (_rosters.ContainsKey(teamId)) continue;
+      try { _rosters[teamId] = [.. await Api.ListPlayersAsync(teamId)]; }
+      catch (Exception) { _rosters[teamId] = []; }
+    }
   }
 
   private FixturePlanDto? _plan;
@@ -105,6 +171,7 @@
   private async Task LoadAsync()
   {
     await RunAsync(async () => Show(await Api.GetFixturesAsync(Id)), toast: false);
+    await LoadRostersAsync();
     _loaded = true;
     StateHasChanged();
   }
@@ -115,7 +182,7 @@
     _match = plan.Stages.SelectMany(s => s.Matches).FirstOrDefault(m => m.Id == MatchId);
     _rows.Clear();
     foreach (var e in _match?.Events ?? [])
-      _rows.Add(new Row { Kind = e.Kind, TeamId = e.TeamId, Minute = e.Minute, Player = e.Player, Assist = e.Assist });
+      _rows.Add(new Row { Kind = e.Kind, TeamId = e.TeamId, Minute = e.Minute, Player = e.Player, Assist = e.Assist, PlayerId = e.PlayerId, AssistPlayerId = e.AssistPlayerId });
   }
 
   private void Add() =>
@@ -128,7 +195,8 @@
     {
       var events = _rows.Select(r => new MatchEventDto
       {
-        Kind = r.Kind, TeamId = r.TeamId, Minute = r.Minute ?? 0, Player = r.Player ?? "", Assist = r.Kind == "goal" ? r.Assist : null
+        Kind = r.Kind, TeamId = r.TeamId, Minute = r.Minute ?? 0, Player = r.Player ?? "", Assist = r.Kind == "goal" ? r.Assist : null,
+        PlayerId = r.PlayerId, AssistPlayerId = r.Kind == "goal" ? r.AssistPlayerId : null
       }).ToList();
       Show(await Api.SetMatchEventsAsync(Id, MatchId, new MatchEvents { Version = _match.Version ?? 0, Events = events }));
       await MudTail.ToastAsync(L["Goals and cards of match {0} saved.", _match?.Number ?? 0], "success");

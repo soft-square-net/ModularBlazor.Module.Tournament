@@ -140,6 +140,8 @@
   "Kind": "النوع",
   "Player": "اللاعب",
   "Assist": "التمريرة الحاسمة",
+  "Player from the roster": "لاعب من القائمة",
+  "Assist from the roster": "صانع الهدف من القائمة",
   "No goals or cards listed.": "لا أهداف ولا بطاقات مسجّلة.",
   "Add event": "إضافة حدث",
   "Goals and cards of match {0} saved.": "تم حفظ أهداف وبطاقات المباراة {0}.",

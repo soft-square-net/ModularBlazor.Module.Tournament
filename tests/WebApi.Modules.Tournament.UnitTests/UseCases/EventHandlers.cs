@@ -2,6 +2,7 @@ using Ardalis.Specification;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Tournament.Core.CompetitionAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.Fixtures;
+using soft.square.net.WebApi.Modules.Tournament.Core.PlayerAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.StageAggregate;
 using soft.square.net.WebApi.Modules.Tournament.Core.TeamAggregate;
 using soft.square.net.WebApi.Modules.Tournament.UseCases;
@@ -18,6 +19,7 @@ public class EventHandlers
     private readonly IRepository<Stage> _stages = Substitute.For<IRepository<Stage>>();
     private readonly IReadRepository<Stage> _stageReader = Substitute.For<IReadRepository<Stage>>();
     private readonly IReadRepository<Team> _teams = Substitute.For<IReadRepository<Team>>();
+    private readonly IReadRepository<Player> _players = Substitute.For<IReadRepository<Player>>();
     private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
     private readonly TestClock _clock = new();
 
@@ -39,7 +41,7 @@ public class EventHandlers
         return (stages, match);
     }
 
-    private SetMatchEventsHandler Handler => new(_tournaments, _stages, _teams, _events);
+    private SetMatchEventsHandler Handler => new(_tournaments, _stages, _teams, _players, _events);
 
     private static Match Finished(Match match, int home, int away)
     {
@@ -132,6 +134,47 @@ public class EventHandlers
         (await clear.Handle(new ClearResultCommand(1, match.Id, match.Version), Ct)).IsSuccess.ShouldBeTrue();
         match.Events.ShouldBeEmpty();
         stages.ShouldNotBeEmpty();
+    }
+
+    private Player RosterPlayer(int id, int teamId, string name)
+    {
+        var p = Player.Create("user-1", teamId, name, null, null, null, _clock.Now);
+        typeof(Player).GetProperty(nameof(Player.Id))!.SetValue(p, id);
+        return p;
+    }
+
+    [Fact]
+    public async Task A_roster_player_links_the_event_and_gives_the_name_and_a_player_of_the_other_team_is_refused()
+    {
+        var (_, match) = Setup();
+        Finished(match, 2, 0);
+        var (h, a) = (match.HomeTeamId!.Value, match.AwayTeamId!.Value);
+        _players.ListAsync(Arg.Any<ISpecification<Player>>(), Arg.Any<CancellationToken>())
+            .Returns([RosterPlayer(51, h, "محمد صلاح"), RosterPlayer(52, h, "ماركو"), RosterPlayer(61, a, "خصم")]);
+
+        var ok = await Handler.Handle(new SetMatchEventsCommand(1, match.Id, match.Version,
+            [new("goal", h, 10, "typed name", "typed assist", 51, 52), new("goal", h, 20, "Free", null, 99, null)]), Ct);
+
+        ok.IsSuccess.ShouldBeTrue();
+        match.Events[0].Player.ShouldBe("محمد صلاح"); // the roster name replaces what was typed
+        (match.Events[0].PlayerId, match.Events[0].Assist, match.Events[0].AssistPlayerId).ShouldBe((51, "ماركو", 52));
+        (match.Events[1].PlayerId, match.Events[1].Player).ShouldBe((null, "Free")); // an id that is on no roster is dropped, the name stays
+
+        var wrongTeam = await Handler.Handle(new SetMatchEventsCommand(1, match.Id, match.Version, [new("goal", h, 30, "x", null, 61, null)]), Ct);
+        wrongTeam.Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public void Linked_goals_count_for_the_roster_player_however_the_name_was_spelled_and_never_merge_with_a_typed_name()
+    {
+        var (stages, match) = Setup();
+        Finished(match, 3, 0);
+        var h = match.HomeTeamId!.Value;
+        match.SetEvents([new("goal", h, 10, "محمد صلاح", null, 51), new("goal", h, 20, "M. Salah", null, 51), new("goal", h, 30, "محمد صلاح", null)]);
+
+        var (scorers, _) = MatchStats.Build(stages);
+
+        scorers.Select(r => (r.Player, r.Goals, r.PlayerId)).ShouldBe([("محمد صلاح", 2, 51), ("محمد صلاح", 1, (int?)null)]);
     }
 
     [Fact]

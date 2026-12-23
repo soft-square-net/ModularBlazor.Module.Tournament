@@ -12,7 +12,7 @@ public sealed record MatchDto(int Round, int Number, int Tie, int Leg, string? G
     IReadOnlyList<MatchEventDto>? Events = null, bool ExtraTime = false, int? LiveHomeScore = null, int? LiveAwayScore = null, int? LiveMinute = null);
 
 /// <summary>A goal or a card of a match: <c>Kind</c> is goal, penalty, own-goal, yellow or red; <c>TeamId</c> is the player's team (an own goal counts for the other side).</summary>
-public sealed record MatchEventDto(string Kind, int TeamId, int Minute, string Player, string? Assist = null);
+public sealed record MatchEventDto(string Kind, int TeamId, int Minute, string Player, string? Assist = null, int? PlayerId = null, int? AssistPlayerId = null);
 
 /// <summary>One stage with its matches in play order.</summary>
 public sealed record StageDto(string Kind, int Order, int Legs, int Rounds, IReadOnlyList<MatchDto> Matches, bool AwayGoals = false);
@@ -38,7 +38,7 @@ public static class FixturePlans
         new(s.Kind, s.Order, s.Legs, s.Rounds, [.. s.Matches.OrderBy(m => m.Number).Select(m =>
             new MatchDto(m.Round, m.Number, m.Tie, m.Leg, m.Group, m.HomeTeamId, m.AwayTeamId, m.HomeSource, m.AwaySource, m.IsBye,
                 m.Id, m.Version, m.HomeScore, m.AwayScore, m.HomePenalties, m.AwayPenalties, m.ReportPublicId, m.KickoffAt,
-                [.. m.Events.Select(e => new MatchEventDto(e.Kind, e.TeamId, e.Minute, e.Player, e.Assist))], m.ExtraTime, m.LiveHomeScore, m.LiveAwayScore, m.LiveMinute))], s.AwayGoals);
+                [.. m.Events.Select(e => new MatchEventDto(e.Kind, e.TeamId, e.Minute, e.Player, e.Assist, e.PlayerId, e.AssistPlayerId))], m.ExtraTime, m.LiveHomeScore, m.LiveAwayScore, m.LiveMinute))], s.AwayGoals);
 
     public static async Task<IReadOnlyList<ParticipantNameDto>> Names(IReadRepository<Team> teams, Competition tournament, CancellationToken ct)
     {
