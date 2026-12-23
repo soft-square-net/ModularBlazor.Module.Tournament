@@ -146,6 +146,10 @@
                     }
                     @if (match.HomeTeamId is not null && match.AwayTeamId is not null)
                     {
+                      <a class="mn-lineup-link" href="tournament/results/@Id/lineup/@match.Id">@L["Line-up"]</a>
+                    }
+                    @if (match.HomeTeamId is not null && match.AwayTeamId is not null)
+                    {
                       <span class="mn-kickoff">
                         <input type="datetime-local" dir="ltr" class="mn-kickoff-at" aria-label="@L["Kickoff (UTC)"]" title="@L["Kickoff (UTC)"]" @bind="edit.Kickoff" @bind:format="yyyy-MM-ddTHH:mm" />
                         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => SetKickoffAsync(match, edit.Kickoff)" disabled="@(Busy || edit.Kickoff is null || edit.Kickoff == match.KickoffAt?.UtcDateTime)">@L["Set kickoff"]</button>

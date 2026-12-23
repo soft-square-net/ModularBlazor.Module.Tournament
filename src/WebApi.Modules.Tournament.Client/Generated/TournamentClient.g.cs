@@ -5639,6 +5639,15 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.Text.Json.Serialization.JsonPropertyName("hasPenalties")]
         public bool HasPenalties { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("sideSize")]
+        public int? SideSize { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("maxBench")]
+        public int? MaxBench { get; set; } = 0;
+
+        [System.Text.Json.Serialization.JsonPropertyName("maxSubstitutions")]
+        public int? MaxSubstitutions { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

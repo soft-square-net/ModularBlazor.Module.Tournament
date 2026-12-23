@@ -3536,6 +3536,25 @@
           },
           "hasPenalties": {
             "type": "boolean"
+          },
+          "sideSize": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxBench": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "maxSubstitutions": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

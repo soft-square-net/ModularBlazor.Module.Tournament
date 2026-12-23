@@ -1,0 +1,248 @@
+@page "/tournament/results/{Id:int}/lineup/{MatchId:int}"
+@inherits TournamentPageBase
+@*
+  The line-up of one match, per team: pick the starting players and the bench from the team's squad for the tournament (its
+  whole roster when no squad was chosen), name the captain and list the substitutions. Each team is saved as a whole to
+  PUT .../matches/{id}/lineup/{teamId} with the match version read here; the API checks the rules (side size, one captain who
+  starts, who may go off and come on). The limits come from the sport. Needs tournament.score to save.
+  Every text goes through L; names are dir="auto"; the layout uses logical properties, so it mirrors in right-to-left.
+*@
+<PageHeader Title="@L["Line-up"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Choose the starting players and the bench of each team from its squad, name the captain and list the substitutions. Minutes played are worked out from these and from the red cards."]
+    </p>
+    <div class="mn-actions">
+      <a class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" href="tournament/results/@Id">@L["Results"]</a>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_match is null)
+  {
+    @if (_loaded)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["This match was not found."]</p>
+    }
+  }
+  else if (_sport?.SideSize is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This sport has no line-ups."]</p>
+  }
+  else
+  {
+    @foreach (var team in _states)
+    {
+      <section class="mud-paper mud-elevation-1 mn-card mn-lineup" data-team="@team.TeamId">
+        <h2 class="mud-typography mud-typography-h6" dir="auto">@Name(team.TeamId)</h2>
+        <p class="mud-typography mud-typography-body2 mn-muted mn-counts">
+          <span class="mn-starters-count">@L["Starters {0} of {1}", team.Count("starter"), _sport.SideSize]</span> ·
+          <span class="mn-bench-count">@L["Bench {0} of {1}", team.Count("bench"), _sport.MaxBench]</span>
+        </p>
+        @if (team.Candidates.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["This team has no players. Add them on the Teams page."]</p>
+        }
+        else
+        {
+          <table class="mn-squad mn-lineup-table">
+            <thead>
+              <tr><th scope="col">@L["Shirt number"]</th><th scope="col">@L["Player"]</th><th scope="col">@L["Role"]</th><th scope="col">@L["Captain"]</th><th scope="col">@L["Minutes played"]</th></tr>
+            </thead>
+            <tbody>
+              @foreach (var c in team.Candidates)
+              {
+                var role = team.Roles.GetValueOrDefault(c.PlayerId, "");
+                <tr data-player="@c.PlayerId">
+                  <td>@c.ShirtNumber</td>
+                  <td dir="auto">@PlayerName(c)</td>
+                  <td>
+                    <select class="mn-role" aria-label="@L["Role"]" value="@role" @onchange="e => team.SetRole(c.PlayerId, e.Value?.ToString())">
+                      <option value="">@L["Not picked"]</option>
+                      <option value="starter">@L["Starter"]</option>
+                      <option value="bench">@L["Bench"]</option>
+                    </select>
+                  </td>
+                  <td>
+                    @if (role == "starter")
+                    {
+                      <input type="radio" class="mn-captain" name="captain-@team.TeamId" aria-label="@L["Captain"]" checked="@(team.Captain == c.PlayerId)" @onchange="() => team.Captain = c.PlayerId" />
+                    }
+                  </td>
+                  <td>@(team.MinutesOf(c.PlayerId) is int m ? L["Played {0} min", m].Value : "")</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          <h3 class="mud-typography mud-typography-subtitle1">@L["Substitutions"]</h3>
+          <ol class="mn-events mn-subs">
+            @for (var i = 0; i < team.Subs.Count; i++)
+            {
+              var sub = team.Subs[i];
+              <li class="mn-event" data-sub="@i">
+                <input type="number" min="1" max="150" class="mn-minute" aria-label="@L["Minute"]" @bind="sub.Minute" />
+                <select class="mn-sub-off" dir="auto" aria-label="@L["Player off"]" @bind="sub.Off">
+                  <option value="0">@L["Player off"]</option>
+                  @foreach (var c in team.Candidates.Where(c => team.Roles.GetValueOrDefault(c.PlayerId) == "starter" || team.Subs.Any(s => s.On == c.PlayerId)))
+                  {
+                    <option value="@c.PlayerId">@PlayerName(c)</option>
+                  }
+                </select>
+                <select class="mn-sub-on" dir="auto" aria-label="@L["Player on"]" @bind="sub.On">
+                  <option value="0">@L["Player on"]</option>
+                  @foreach (var c in team.Candidates.Where(c => team.Roles.GetValueOrDefault(c.PlayerId) == "bench"))
+                  {
+                    <option value="@c.PlayerId">@PlayerName(c)</option>
+                  }
+                </select>
+                <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => team.Subs.Remove(sub)" disabled="@Busy">@L["Remove"]</button>
+              </li>
+            }
+          </ol>
+          <div class="mn-row-actions">
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small mn-add" @onclick="team.AddSub"
+                    disabled="@(Busy || (_sport.MaxSubstitutions is int cap && team.Subs.Count >= cap))">@L["Add substitution"]</button>
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small mn-save" @onclick="() => SaveAsync(team)" disabled="@Busy">@L["Save"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small mn-clear" @onclick="() => ClearAsync(team)" disabled="@Busy">@L["Clear line-up"]</button>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>
+
+@code {
+  [Parameter] public int Id { get; set; }
+  [Parameter] public int MatchId { get; set; }
+
+  /// <summary>A player who may be picked: a member of the team's squad, or of its roster when it has no squad.</summary>
+  private sealed record Candidate(int PlayerId, string NameAr, string NameEn, int? ShirtNumber);
+
+  private sealed class SubRow
+  {
+    public int? Minute { get; set; }
+    public int Off { get; set; }
+    public int On { get; set; }
+  }
+
+  private sealed class TeamState(int teamId, List<Candidate> candidates)
+  {
+    public int TeamId { get; } = teamId;
+    public List<Candidate> Candidates { get; } = candidates;
+    public Dictionary<int, string> Roles { get; } = [];
+    public int? Captain { get; set; }
+    public List<SubRow> Subs { get; } = [];
+    public Dictionary<int, int> Minutes { get; } = [];
+
+    public int Count(string role) => Roles.Count(r => r.Value == role);
+    public int? MinutesOf(int playerId) => Minutes.TryGetValue(playerId, out var m) ? m : null;
+    public void AddSub() => Subs.Add(new SubRow { Minute = Subs.Count > 0 ? Subs[^1].Minute : null });
+
+    public void SetRole(int playerId, string? role)
+    {
+      if (string.IsNullOrEmpty(role)) Roles.Remove(playerId); else Roles[playerId] = role;
+      if (Captain == playerId && role != "starter") Captain = null; // the captain starts
+      foreach (var sub in Subs.Where(s => s.Off == playerId || s.On == playerId).ToList())
+        if ((sub.Off == playerId && role != "starter") || (sub.On == playerId && role != "bench")) { if (sub.Off == playerId) sub.Off = 0; if (sub.On == playerId) sub.On = 0; }
+    }
+
+    /// <summary>Takes in what the API saved: roles in the order starters then bench, the captain, the substitutions and the minutes.</summary>
+    public void Show(TeamLineupDto? saved)
+    {
+      Roles.Clear();
+      Subs.Clear();
+      Minutes.Clear();
+      Captain = null;
+      if (saved is null) return;
+      foreach (var p in saved.Starters) { Roles[p.PlayerId] = "starter"; if (p.Captain) Captain = p.PlayerId; }
+      foreach (var p in saved.Bench) Roles[p.PlayerId] = "bench";
+      foreach (var s in saved.Substitutions) Subs.Add(new SubRow { Minute = s.Minute, Off = s.PlayerOffId, On = s.PlayerOnId });
+      foreach (var m in saved.Minutes) Minutes[m.PlayerId] = m.Minutes;
+    }
+  }
+
+  private FixturePlanDto? _plan;
+  private MatchDto? _match;
+  private SportDto? _sport;
+  private int _version;
+  private bool _loaded;
+  private readonly List<TeamState> _states = [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      _plan = await Api.GetFixturesAsync(Id);
+      _match = _plan.Stages.SelectMany(s => s.Matches).FirstOrDefault(m => m.Id == MatchId);
+      if (_match is null) return;
+      var sports = await Api.ListSportsAsync();
+      var tournament = await Api.GetTournamentAsync(Id);
+      _sport = sports.FirstOrDefault(s => s.Key == tournament.Sport);
+      if (_sport?.SideSize is null) return;
+      var lineup = await Api.GetMatchLineupAsync(Id, MatchId);
+      _version = lineup.Version;
+      _states.Clear();
+      foreach (var teamId in new[] { _match.HomeTeamId, _match.AwayTeamId }.OfType<int>())
+      {
+        var state = new TeamState(teamId, await CandidatesAsync(teamId));
+        state.Show(teamId == _match.HomeTeamId ? lineup.Home : lineup.Away);
+        _states.Add(state);
+      }
+    }, toast: false);
+    _loaded = true;
+    StateHasChanged();
+  }
+
+  /// <summary>The squad of the team for this tournament; its whole roster when none was chosen.</summary>
+  private async Task<List<Candidate>> CandidatesAsync(int teamId)
+  {
+    var squad = (await Api.GetSquadAsync(Id, teamId)).Members;
+    if (squad.Count > 0) return [.. squad.Select(m => new Candidate(m.PlayerId, m.NameAr, m.NameEn, m.ShirtNumber))];
+    return [.. (await Api.ListPlayersAsync(teamId)).Select(p => new Candidate(p.Id, p.NameAr, p.NameEn ?? "", p.ShirtNumber))];
+  }
+
+  private async Task SaveAsync(TeamState team) => await SendAsync(team, clear: false);
+  private async Task ClearAsync(TeamState team) => await SendAsync(team, clear: true);
+
+  private async Task SendAsync(TeamState team, bool clear)
+  {
+    await RunAsync(async () =>
+    {
+      var order = team.Candidates.Select((c, i) => (c.PlayerId, i)).ToDictionary(x => x.PlayerId, x => x.i);
+      List<LineupLineDto> Of(string role) => clear ? [] : [.. team.Roles.Where(r => r.Value == role).OrderBy(r => order.GetValueOrDefault(r.Key))
+          .Select(r => new LineupLineDto { PlayerId = r.Key, Captain = role == "starter" && team.Captain == r.Key })];
+      var body = new TeamLineup
+      {
+        Version = _version,
+        Starters = Of("starter"),
+        Bench = Of("bench"),
+        Substitutions = clear ? [] : [.. team.Subs.Select(s => new SubstitutionLineDto { Minute = s.Minute ?? 0, PlayerOffId = s.Off, PlayerOnId = s.On })],
+      };
+      var saved = await Api.SetTeamLineupAsync(Id, MatchId, team.TeamId, body);
+      _version = saved.Version;
+      team.Show(team.TeamId == _match?.HomeTeamId ? saved.Home : saved.Away);
+      await MudTail.ToastAsync(L["Line-up of {0} saved.", Name(team.TeamId)], "success");
+    });
+  }
+
+  private static bool Arabic => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+  private static string PlayerName(Candidate c) => (c.ShirtNumber is int n ? $"{n} · " : "") + (Arabic || string.IsNullOrEmpty(c.NameEn) ? c.NameAr : c.NameEn);
+
+  private string Name(int teamId)
+  {
+    var team = _plan?.Teams.FirstOrDefault(t => t.TeamId == teamId);
+    return team is null ? $"#{teamId}" : (Arabic || string.IsNullOrEmpty(team.NameEn) ? team.NameAr : team.NameEn);
+  }
+}

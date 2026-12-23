@@ -125,6 +125,8 @@ public sealed class ResultsPageTests : TournamentTestContext
         rows[0].TextContent.ShouldContain("Al Ahly");
         cut.Find("li[data-match='1'] a.mn-events-link").GetAttribute("href").ShouldBe("tournament/results/8/events/11");
         cut.FindAll("li[data-match='2'] a.mn-events-link").ShouldBeEmpty();
+        cut.Find("li[data-match='1'] a.mn-lineup-link").GetAttribute("href").ShouldBe("tournament/results/8/lineup/11"); // a line-up before the result too
+        cut.Find("li[data-match='2'] a.mn-lineup-link").GetAttribute("href").ShouldBe("tournament/results/8/lineup/12");
     }
 
     [Fact]

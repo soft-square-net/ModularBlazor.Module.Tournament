@@ -24,9 +24,11 @@ public sealed record TournamentDto(int Id, string NameAr, string NameEn, string 
 }
 
 /// <summary>A sport profile as the API returns it (for the sport choice).</summary>
-public sealed record SportDto(string Key, string ScoreUnit, bool AllowsDraw, int WinPoints, int DrawPoints, int LossPoints, bool HasExtraTime, bool HasPenalties)
+public sealed record SportDto(string Key, string ScoreUnit, bool AllowsDraw, int WinPoints, int DrawPoints, int LossPoints, bool HasExtraTime, bool HasPenalties,
+    int? SideSize = null, int MaxBench = 0, int? MaxSubstitutions = null)
 {
-    public static SportDto From(SportProfile p) => new(p.Key, p.ScoreUnit, p.AllowsDraw, p.WinPoints, p.DrawPoints, p.LossPoints, p.HasExtraTime, p.HasPenalties);
+    /// <summary><see cref="SideSize"/> is null for a sport without line-ups; <see cref="MaxSubstitutions"/> is null when the sport sets no cap.</summary>
+    public static SportDto From(SportProfile p) => new(p.Key, p.ScoreUnit, p.AllowsDraw, p.WinPoints, p.DrawPoints, p.LossPoints, p.HasExtraTime, p.HasPenalties, p.SideSize, p.MaxBench, p.MaxSubstitutions);
 }
 
 /// <summary>Start a tournament as a draft; the caller is recorded as its creator.</summary>

@@ -42,3 +42,7 @@
 .mn-roster-row { cursor: pointer; }
 .mn-roster-row:hover { background: var(--mud-palette-action-default-hover, rgba(0, 0, 0, 0.04)); }
 .mn-import textarea { inline-size: 100%; }
+.mn-lineup-link { margin-inline-start: 8px; }
+.mn-lineup .mn-counts { margin-block-start: 0; }
+.mn-lineup-table select { max-inline-size: 11em; }
+.mn-subs .mn-sub-off, .mn-subs .mn-sub-on { max-inline-size: 14em; }
