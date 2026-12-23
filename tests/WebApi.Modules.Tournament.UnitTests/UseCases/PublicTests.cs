@@ -81,6 +81,18 @@ public class PublicTests
     }
 
     [Fact]
+    public async Task The_page_lists_the_ids_of_its_teams_in_order_without_repeats()
+    {
+        Setup(published: true, new FixtureOptions(FixtureFormats.League));
+
+        var teams = (await Page.Handle(new GetPublicTournamentQuery(1, "en"), Ct)).Value.Teams;
+
+        teams.ShouldNotBeNull();
+        teams.ShouldNotBeEmpty();
+        teams.ShouldBe(teams.Distinct().Order().ToList());
+    }
+
+    [Fact]
     public async Task A_knockout_has_a_bracket_with_round_names_and_sources()
     {
         Setup(published: true, new FixtureOptions(FixtureFormats.Knockout));

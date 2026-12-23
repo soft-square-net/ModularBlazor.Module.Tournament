@@ -4946,6 +4946,9 @@ namespace soft.square.net.WebApi.Modules.Tournament.Client
         [System.Text.Json.Serialization.JsonPropertyName("matches")]
         public System.Collections.Generic.IReadOnlyList<PublicMatchDto>? Matches { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("teams")]
+        public System.Collections.Generic.IReadOnlyList<int>? Teams { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
