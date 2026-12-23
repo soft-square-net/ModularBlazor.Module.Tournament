@@ -155,6 +155,20 @@ post of it and deletes none on the network. A match without a published report m
 report automatically when a result is recorded, and direct drafts in Social from `tournament.result-recorded.v1`. Either would be a new task
 (Content and Tournament, or Social).
 
+### Translating a match report
+
+The module has no translation of its own, and needs none: a **report** is a Content post, and Content keeps a translation of a post per
+language (an overlay on the post's text, up to 20 languages; the Dynamic Fields translate dialog writes it, `PUT /posts/{id}/translations/{language}`
+is the API). The match is linked to the post by its public id only, never to a language, so:
+
+1. Write and link the report as in "Creating a report from the Results page", in whichever language the desk writes in.
+2. Add the Arabic (or any other) translation to the post in Content. Readers get the post merged with the translation for their language,
+   and a translation reaches them with the published post.
+3. The match's link to the report needs no change: it is the same post in every language.
+
+Not built, by choice: translating a report from the Tournament pages, or an automatic translation through the AI module (which today
+translates media descriptions only). Either would be a new task in Content or Ai, not here.
+
 ### Goals and cards
 
 A finished match may list its events: `kind` is `goal`, `penalty`, `own-goal`, `yellow` or `red`; `teamId` is the team of the player
