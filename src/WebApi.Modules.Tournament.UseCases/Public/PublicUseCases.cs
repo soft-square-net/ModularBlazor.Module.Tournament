@@ -24,6 +24,13 @@ public sealed record PublicMatchDto(int Id, int Round, string Home, string Away,
 /// <summary>The match a report is about: its tournament, both teams named in the page's language, the score once it is finished, the kickoff when scheduled.</summary>
 public sealed record PublicReportMatch(int TournamentId, string TournamentName, int MatchId, string Home, string Away, int? HomeScore, int? AwayScore, DateTimeOffset? KickoffAt);
 
+/// <summary>
+/// One match's public page: the data the site needs for structured data (both teams, the score once played, the kickoff) and the
+/// finished HTML of the match (<see cref="Html"/>). <c>Number</c> is the match's number in its tournament.
+/// </summary>
+public sealed record PublicMatchPage(int TournamentId, string TournamentName, int Number, string Home, string Away, int? HomeScore, int? AwayScore,
+    DateTimeOffset? KickoffAt, int Stamp, string Html);
+
 /// <summary>A public team page within a tournament.</summary>
 public sealed record PublicTeamPage(int TournamentId, int TeamId, string Name, int Stamp, string Html);
 
@@ -213,5 +220,35 @@ public sealed class GetPublicWidgetHandler(IReadRepository<Competition> tourname
                         && (q.TeamId is null || x.Match.HomeTeamId == q.TeamId || x.Match.AwayTeamId == q.TeamId))
             .Take(q.Limit).ToList();
         return next.Count == 0 ? Result<PublicFragment>.NotFound("Nothing left to play.") : new PublicFragment(q.TournamentId, stamp, html.NextMatches(next));
+    }
+}
+
+/// <summary>
+/// One match's page in a published tournament, by its number: 404 for a draft, an unknown number, a bye, or a match whose teams are
+/// not known yet (there is nothing to say about it).
+/// </summary>
+public sealed record GetPublicMatchQuery(int TournamentId, int Number, string? Language, bool ArabicDigits = false) : IQuery<Result<PublicMatchPage>>;
+
+public sealed class GetPublicMatchHandler(IReadRepository<Competition> tournaments, IReadRepository<Stage> stages, IReadRepository<Team> teams, IReportSource reportSource)
+    : IQueryHandler<GetPublicMatchQuery, Result<PublicMatchPage>>
+{
+    public async ValueTask<Result<PublicMatchPage>> Handle(GetPublicMatchQuery q, CancellationToken ct)
+    {
+        var language = PublicSupport.CheckLanguage(q.Language);
+        if (!language.IsSuccess) return Result<PublicMatchPage>.Invalid(language.ValidationErrors);
+        var tournament = await tournaments.FirstOrDefaultAsync(new CompetitionReadSpec(q.TournamentId), ct);
+        if (tournament is null || !tournament.Published) return Result<PublicMatchPage>.NotFound(Checks.NotFound("Match", q.Number));
+
+        var saved = await stages.ListAsync(new StagesReadSpec(q.TournamentId), ct);
+        var names = await FixturePlans.Names(teams, tournament, ct);
+        var plan = new FixturePlanDto(q.TournamentId, saved.Count > 0, [.. saved.Select(FixturePlans.ToDto)], names);
+        var found = plan.Stages.SelectMany(s => s.Matches.Select(m => (Stage: s, Match: m))).FirstOrDefault(x => x.Match.Number == q.Number);
+        var match = found.Match;
+        if (match is null || match.IsBye || match.HomeTeamId is not int home || match.AwayTeamId is not int away)
+            return Result<PublicMatchPage>.NotFound(Checks.NotFound("Match", q.Number));
+
+        var html = new PublicHtml(q.Language!, q.ArabicDigits, plan, await PublicSupport.ReportsAsync(reportSource, plan, q.Language, ct));
+        return new PublicMatchPage(tournament.Id, PublicSupport.Name(tournament, q.Language), match.Number, html.TeamName(home), html.TeamName(away),
+            match.HomeScore, match.AwayScore, match.KickoffAt, PublicSupport.Stamp(tournament, saved), html.MatchPage(found.Stage, match));
     }
 }
