@@ -112,6 +112,20 @@ public sealed class SetTeamLineupHandler(IReadRepository<Competition> tournament
         if (LineupRules.Validate(sport, match, c.TeamId, entries, subs, allowed) is { } error)
             return Result<MatchLineupDto>.Invalid(new ValidationError("lineup", error));
 
+        // A team that still has a line-up cannot leave out a player who already has a goal, card or assist in this match
+        // (clearing the line-up is allowed: events are only checked against a line-up that exists).
+        if (entries.Count > 0)
+        {
+            var inLineup = entries.Select(e => e.PlayerId).ToHashSet();
+            foreach (var e in match.Events.Where(e => e.TeamId == c.TeamId))
+            {
+                if (e.PlayerId is int scorer && !inLineup.Contains(scorer))
+                    return Result<MatchLineupDto>.Invalid(new ValidationError("lineup", $"{e.Player} has a goal or card in this match, so must stay in the line-up."));
+                if (e.AssistPlayerId is int assist && !inLineup.Contains(assist))
+                    return Result<MatchLineupDto>.Invalid(new ValidationError("lineup", $"{e.Assist ?? e.Player} has an assist in this match, so must stay in the line-up."));
+            }
+        }
+
         match.ReplaceLineup(c.TeamId, entries, subs);
         events.Publish(TournamentEvents.LineupChanged,
             new LineupChangedEvent(c.TournamentId, match.Id, match.Number, c.TeamId, entries.Count(e => e.Role == LineupRoles.Starter), subs.Count),

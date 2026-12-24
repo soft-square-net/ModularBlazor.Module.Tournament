@@ -213,7 +213,8 @@ not return; football allows five a team (the sport profile: football, handball a
 team must be by someone in it (starter or bench); otherwise saving the events is refused with the player's name. A team with no line-up, and a
 name typed without a link, are not checked, and the Goals and cards page then offers only the line-up players of such a team. The public
 team page's squad shows each player's minutes and appearances, added up over the finished matches that have a line-up (derived on read;
-nothing is stored).
+nothing is stored). The same rule works the other way: saving a line-up that leaves out a player who already has a goal, card or assist in that match is refused
+with the player's name (clearing the line-up is still allowed).
 
 **In the admin:** the Results page has a "Line-up" link on every match whose two teams are known (before or after the result). It opens
 `tournament/results/{id}/lineup/{matchId}`: for each team its squad for the tournament (its whole roster when none was chosen) is listed
