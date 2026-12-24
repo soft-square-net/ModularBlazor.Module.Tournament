@@ -109,6 +109,26 @@ public class LineupTests
     }
 
     [Fact]
+    public async Task A_player_with_a_goal_a_card_or_an_assist_in_the_match_cannot_be_left_out_of_the_lineup()
+    {
+        var (_, match, team) = Setup();
+        (await Send(match, team, Starters(), Bench())).IsSuccess.ShouldBeTrue();
+        match.SetEvents([new("goal", team, 20, "لاعب 3", "لاعب 5", 3, 5), new("yellow", team, 30, "لاعب 15", null, 15)]);
+
+        var withoutScorer = await Send(match, team, [.. Starters().Where(l => l.PlayerId != 3), new LineupLineDto(12)], [.. Bench().Where(l => l.PlayerId != 12)]);
+        var withoutAssister = await Send(match, team, [.. Starters().Where(l => l.PlayerId != 5), new LineupLineDto(12)], [.. Bench().Where(l => l.PlayerId != 12)]);
+        var withoutBenchCard = await Send(match, team, Starters(), [.. Bench().Where(l => l.PlayerId != 15)]);
+
+        withoutScorer.IsInvalid().ShouldBeTrue();
+        withoutScorer.ValidationErrors.Single().ErrorMessage.ShouldContain("لاعب 3");
+        withoutAssister.IsInvalid().ShouldBeTrue();
+        withoutBenchCard.IsInvalid().ShouldBeTrue();
+        match.Lineup.Count(e => e.TeamId == team).ShouldBe(18); // nothing changed
+        (await Send(match, team, Starters(), Bench())).IsSuccess.ShouldBeTrue(); // keeping them is fine
+        (await Send(match, team, [], [])).IsSuccess.ShouldBeTrue(); // clearing is fine: events are only checked against a line-up that exists
+    }
+
+    [Fact]
     public async Task A_stale_version_is_a_conflict()
     {
         var (_, match, team) = Setup();
